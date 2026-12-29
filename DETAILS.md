@@ -79,6 +79,9 @@ separate when reporting unassisted performance.
 * `lost` lists clip IDs that stopped matching. `recovered` lists new matches.
   Inspect `transitions` to separate lexical mismatches from changed context
   (`review`), errors, timeouts and unattempted clips.
+* `changed_mismatches` flags a wrong answer that became a different wrong
+  answer after normalization. Check these locally for plausible substitutions
+  such as an unrelated dictionary name. They do not count as recoveries.
 * `collapsed` lists pairs of clip IDs where both normalized outputs were
   identical within one voice despite different targets. One answer may
   still be correct. Both clips must be scorable as a match or mismatch.

@@ -35,6 +35,17 @@ class PairedComparison(unittest.TestCase):
         self.assertEqual(len(result['lost']), 2)
         self.assertEqual(len(result['candidate']['collapsed']), 1)
 
+    def test_different_wrong_name_is_visible_without_disclosing_it(self):
+        self.trials[0]['text'] = 'Invite Tina Patel to lunch.'
+        initial = self.raw()
+        self.trials[0]['text'] = 'invite Tina Patel to lunch'
+        self.assertEqual(compare.compare(initial, self.raw())['changed_mismatches'], [])
+        self.trials[0]['text'] = 'Invite Gina Patel to lunch.'
+        result = compare.compare(initial, self.raw())
+        self.assertEqual(result['changed_mismatches'], ['en-us-invite-0'])
+        self.assertEqual(result['transitions'], [])
+        self.assertNotIn('Patel', json.dumps(result))
+
     def test_incomplete_and_review(self):
         self.trials[8]['text'] = 'Allow 30% days.'
         self.trials[1]['status'] = 'error'
