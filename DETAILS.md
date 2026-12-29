@@ -63,3 +63,29 @@ The report also includes exact matches, character edits, normalized word
 errors, failures and input and scorer hashes. Keep the original six-clip
 scores and live app timings separate. Freeze changed prompts, recordings
 or rules under a new version.
+
+## Compare two runs
+
+Keep the raw single-adapter inputs to the scorer. Run from the Derby checkout.
+
+```sh
+python3 compare.py results/baseline.json results/candidate.json > results/diff.json
+```
+
+The command rescores both inputs against the same frozen files. Check the
+builds, settings and audio route yourself. Keep vocabulary-assisted runs
+separate when reporting unassisted performance.
+
+* `lost` lists clip IDs that stopped matching. `recovered` lists new matches.
+  Inspect `transitions` to separate lexical mismatches from changed context
+  (`review`), errors, timeouts and unattempted clips.
+* `collapsed` lists pairs of clip IDs where both normalized outputs were
+  identical within one voice despite different targets. One answer may
+  still be correct. Both clips must be scorable as a match or mismatch.
+  A changed surrounding phrase or ambiguous symbol needs manual review.
+* Output contains counts, IDs, statuses and hashes. It omits transcripts,
+  app labels, platform names and commands. Save the input files locally
+  to identify each run by its hash.
+
+Exit 0 means both runs completed, even with regressions. Exit 1 indicates
+an incomplete run and 2 invalid input. The comparison adds no new score.

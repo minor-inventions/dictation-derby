@@ -1,0 +1,53 @@
+import json
+import unittest
+
+import compare
+import details
+
+
+class PairedComparison(unittest.TestCase):
+    def setUp(self):
+        self.trials = [dict(id=row['id'], text=row['target'], status='ok')
+                       for row in details.corpus()]
+        self.entry = dict(app=dict(name='private', command=['private']), trials=self.trials)
+        self.before = self.raw()
+
+    def raw(self, **changes):
+        data = dict(protocol='detail-v1', manifest=details.MANIFEST, mode='offline-text',
+                    platform='private', reports=[self.entry])
+        data.update(changes)
+        return json.dumps(data).encode()
+
+    def test_collapse_and_recovery(self):
+        self.trials[9]['text'] = 'allow thirteen days'
+        result = compare.compare(self.before, self.raw())
+        self.assertEqual(result['lost'], ['en-us-days-1'])
+        self.assertEqual(result['candidate']['collapsed'], [['en-us-days-0', 'en-us-days-1']])
+        self.assertEqual(result['transitions'][0]['after'], 'mismatch')
+        self.assertEqual(compare.compare(self.raw(), self.before)['recovered'], result['lost'])
+        for value in ('private', 'Patel', 'thirteen'):
+            self.assertNotIn(value, json.dumps(result))
+
+    def test_both_wrong(self):
+        for t in self.trials[:2]:
+            t['text'] = 'Invite someone to lunch.'
+        result = compare.compare(self.before, self.raw())
+        self.assertEqual(len(result['lost']), 2)
+        self.assertEqual(len(result['candidate']['collapsed']), 1)
+
+    def test_incomplete_and_review(self):
+        self.trials[8]['text'] = 'Allow 30% days.'
+        self.trials[1]['status'] = 'error'
+        self.trials[2]['status'] = 'timeout'
+        self.trials.pop()
+        result = compare.compare(self.before, self.raw())
+        self.assertFalse(result['complete'])
+        self.assertEqual(result['candidate']['collapsed'], [])
+        self.assertEqual([row['after'] for row in result['transitions']],
+                         ['error', 'timeout', 'review', 'unattempted'])
+
+    def test_bad_inputs(self):
+        for raw in (self.raw(reports=[self.entry, dict(self.entry, app=dict(name='other'))]),
+                    self.raw(protocol='v1'), self.raw(manifest='other')):
+            with self.assertRaises(ValueError):
+                compare.compare(self.before, raw)
