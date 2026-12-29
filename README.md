@@ -23,6 +23,16 @@ Expect 6/6 unchanged and zero edits for Exact, 1/6 unchanged and 24 edits
 for Degraded. Both fixtures look up canned answers by WAV digest. These
 numbers test the harness. They say nothing about a dictation product.
 
+## Diagnose a result
+
+Run `python3 diagnostics.py results/demo.json > results/diagnostics.json`.
+This separate [diagnostics-v1 report](DIAGNOSTICS.md) rescores the same text
+without running an adapter or changing the frozen protocol. It shows normalized
+word errors, critical detail checks and missing or failed trials. The demo
+has 0/28 and 5/28 word errors respectively. All three critical details fail
+in the degraded fixture. Keep exact matches alongside word scores because
+punctuation and line breaks matter.
+
 ## Frozen v1 protocol
 
 The runner verifies the SHA-256 of v1.json and every WAV before starting.
