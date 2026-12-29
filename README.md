@@ -113,3 +113,11 @@ and rerun from scratch. Keep the editor focused throughout. Restore audio
 routing afterward. Record app versions, prices, processing mode, settings,
 hardware, network and warmup conditions alongside each run. Repeat with
 reversed order before drawing conclusions. No live product results ship here.
+
+## Names and quantities
+
+Try the separate [detail-v1 challenge](DETAILS.md) to see whether a pipeline
+distinguishes similar names and quantities. It contains 24 frozen synthetic
+clips and scores both members of each contrast pair. Run
+`python3 details.py results/detail-input.json` on an offline report from
+your adapter. Keep those results separate from the original six-clip v1.
