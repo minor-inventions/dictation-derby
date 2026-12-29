@@ -1,0 +1,105 @@
+# Dictation Derby
+
+**The finish line is text you can send.**
+
+Dictation Derby compares Mac dictation apps on the same audio in the same
+editor. Measure how long you wait, how often the text needs no changes,
+and how much time you spend fixing it.
+
+## Try the demo
+
+Run two scripted adapters
+on the same six synthetic English clips in about ten seconds. Python 3.9+
+and a POSIX shell are enough. Run from the checkout root.
+
+```sh
+python3 -m unittest -v
+mkdir -p results
+python3 bench.py > results/demo.json
+python3 -c 'import json; print([a["summary"] for a in json.load(open("results/demo.json"))["reports"]])'
+```
+
+Expect 6/6 unchanged and zero edits for Exact, 1/6 unchanged and 24 edits
+for Degraded. Both fixtures look up canned answers by WAV digest. These
+numbers test the harness. They say nothing about a dictation product.
+
+## Frozen v1 protocol
+
+The runner verifies the SHA-256 of v1.json and every WAV before starting.
+The manifest lists the spoken prompt and one desired final text per case.
+The clips use meSpeak 2.0.2, en-us, speed 155, mono 22,050 Hz PCM.
+generate.cjs records provenance (install with
+`npm install --prefix .tools --ignore-scripts mespeak@2.0.2` in a scratch
+copy). Use the committed bytes for comparisons. Change the protocol version
+for any scoring, timing or corpus change. Record the checkout SHA with results.
+
+* Run in manifest order, rotating the first adapter each clip. Each trial
+  gets a blank document. The observer samples approximately every 10 ms
+  on a monotonic clock. It requires 500 ms of unchanged nonblank text
+  within 10 seconds. Wait ends at the last observed change, excluding
+  confirmation time. Revisions after confirmation can be missed.
+* Compare decoded Unicode code points exactly, including case, punctuation,
+  spaces and line breaks. Each insertion, deletion or substitution costs
+  one. Report minimum edits per case and total on successes. Unchanged
+  means zero edits divided by all attempts. Other valid phrasings can lose.
+* Report nearest-rank p50 and p95 on successes. Empty or unstable text and
+  hung commands time out. Command failures and lost focus count as errors.
+  Exit status 1 signals failed trials. Inspect attempts and failures before
+  comparing. Mean milliseconds divided by 600 gives minutes per 100 takes.
+  Only use projections for complete successful runs.
+* For a timed human pass, run
+  `python3 review.py results/demo.json > results/reviewed.json` with Tk.
+  A reviewer sees randomized anonymous outputs and targets. Correct each
+  exactly and click Accept, even for unchanged text. Time includes reading,
+  errors and clicking. The saved seed records order. The combined estimate
+  adds measured wait and review time. Use the same reviewer and conditions.
+  Character distance alone cannot predict time. Repeated targets may teach
+  the reviewer. Six clips and one synthetic voice are a smoke test.
+
+## Add a file adapter
+
+Copy demo.json. Each command is an argument array. The runner appends
+an absolute WAV path and a fresh destination path. Replace the destination
+atomically with the entire UTF-8 document on each change and exit zero
+after the final write. The external observer waits for successful exit
+and stability. It ignores stdout and adapter clocks. Fixture timing includes
+process launch and any audio processing. Keep these results separate from live
+runs. Run `python3 bench.py my.json` with two or more unique names.
+
+## Compare installed Mac apps (experimental)
+
+Use a supervised, isolated Mac with Python/Tk and a virtual audio loopback.
+Route default output exclusively into the loopback and select only that
+input in both apps. Disable notifications and other audio, check routing
+with a synthetic clip, and keep personal content and physical mics out.
+Apps may send audio to their providers. The runner never configures devices
+or permissions. Review all commands first. Configs run as your user, and
+reports include command arrays and observed text. Keep secrets out.
+
+Create live.json with your own executable shortcut hooks, for example
+
+```json
+[
+  {"name":"A","version":"record build","monthly_usd":null,"processing":"local",
+   "start":["./a","down"],"stop":["./a","up"]},
+  {"name":"B","version":"record build","monthly_usd":null,"processing":"cloud",
+   "start":["./b","down"],"stop":["./b","up"]}
+]
+```
+
+Run `python3 bench.py --live live.json > results/live.json`.
+Hooks should dispatch a global shortcut without moving focus and return
+immediately. For push-to-talk, hold on down and release on up. Make stop
+safe even after a failed start. Hooks have five seconds each. The runner
+waits 500 ms after start, plays the WAV with afplay (15 s limit), then
+requests stop. Only the shared Tk text field supplies the answer. Timing
+starts immediately before launching the stop hook, including dispatch cost.
+It approximates release-to-stable text. Use equivalent hooks across apps.
+Streaming text already present can score near zero.
+
+On a live failure the comparison stops to avoid attributing a late paste
+to the next app. Check recording stopped, discard partial comparisons,
+and rerun from scratch. Keep the editor focused throughout. Restore audio
+routing afterward. Record app versions, prices, processing mode, settings,
+hardware, network and warmup conditions alongside each run. Repeat with
+reversed order before drawing conclusions. No live product results ship here.

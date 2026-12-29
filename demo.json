@@ -1,0 +1,4 @@
+[
+  {"name":"Exact fixture","command":["python3","fixture.py","exact"]},
+  {"name":"Degraded fixture","command":["python3","fixture.py","degraded"]}
+]

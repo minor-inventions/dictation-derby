@@ -1,0 +1,38 @@
+[
+  {
+    "id": "plain",
+    "spoken": "Please send the draft before lunch.",
+    "target": "Please send the draft before lunch.",
+    "sha256": "de658b91595af5df145b7d293045c349f6890e790b9c57bb805ebb6a9898743e"
+  },
+  {
+    "id": "name",
+    "spoken": "Ask Maya Chen to call back.",
+    "target": "Ask Maya Chen to call back.",
+    "sha256": "d0c91156354ab31d2ebba582faa52a6fc65f6815bd9952ff4673d0be27ced071"
+  },
+  {
+    "id": "number",
+    "spoken": "We need forty two boxes.",
+    "target": "We need 42 boxes.",
+    "sha256": "48a67fb41f3820a4364d19b19b37c6ebd8aca20b7a748dc45cea48b89948a2fd"
+  },
+  {
+    "id": "command",
+    "spoken": "First line new paragraph second line period",
+    "target": "First line\n\nSecond line.",
+    "sha256": "7afb1ca36aeb6c488bf8f440acc02a920c5e81e03be449eda9b769dbb62e555a"
+  },
+  {
+    "id": "correction",
+    "spoken": "Meet me on Monday, sorry, Tuesday.",
+    "target": "Meet me on Tuesday.",
+    "sha256": "f73a0bcf0e894a43b3099126ea8ce0ae9d094a5bb750adbf3b2ae1521faa583d"
+  },
+  {
+    "id": "punctuation",
+    "spoken": "Are you ready question mark",
+    "target": "Are you ready?",
+    "sha256": "d1e2ea9175199ad45779e7b9d6fd8a9e3123ab69a77850c1bc1f6ab4bf216677"
+  }
+]
