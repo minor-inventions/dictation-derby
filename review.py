@@ -4,19 +4,24 @@ import random
 import sys
 import time
 
-from bench import MANIFEST, corpus, summary
+from bench import MANIFEST, corpus, edits, summary
 
 
 def review(report, edit, seed):
     targets = {r['id']: r['target'] for r in corpus()}
     if report['manifest'] != MANIFEST or report['protocol'] != 'v1':
         raise ValueError('wrong corpus')
+    if report.get('mode') == 'native-simulation':
+        raise ValueError('simulation is for runner checks only')
     tasks = []
     for app in report['reports']:
         rows = app['trials']
         if ([r['id'] for r in rows] != list(targets) or
                 any(r['status'] != 'ok' for r in rows)):
             raise ValueError('review requires complete successful runs')
+        if report.get('mode') == 'native-key-event':
+            for row in rows:
+                row['edits'] = edits(targets[row['id']], row['text'])
         tasks.extend(rows)
     random.Random(seed).shuffle(tasks)
     for row in tasks:

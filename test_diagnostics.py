@@ -94,13 +94,20 @@ class Diagnostics(unittest.TestCase):
             self.rows[0][key] = old
 
     def test_modes(self):
-        for mode in ['live-stop-request','fixture-launch']:
+        for mode in ['native-key-event', 'native-simulation', 'live-stop-request','fixture-launch']:
             self.report['mode'] = mode
             for row in self.rows:
                 row['wait_ms'] = 12.5
+                row['first_ms'] = 5
             report = self.run_report()
             self.assertEqual(report['mode'], mode)
             self.assertEqual(report['reports'][0]['trials'][0]['wait_ms'], 12.5)
+            if mode.startswith('native-'):
+                self.assertEqual(report['reports'][0]['trials'][0]['first_ms'], 5)
+                self.rows[0]['first_ms'] = 13
+                with self.assertRaises(ValueError):
+                    self.run_report()
+                self.rows[0]['first_ms'] = 5
             self.rows[0]['wait_ms'] = float('nan')
             with self.assertRaises(ValueError):
                 self.run_report()

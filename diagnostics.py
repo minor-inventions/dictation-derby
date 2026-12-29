@@ -108,6 +108,11 @@ def score_app(entry, targets, mode):
             if type(wait) not in (float, int) or not math.isfinite(wait) or wait < 0:
                 raise ValueError('invalid wait_ms')
             row['wait_ms'] = wait
+            if mode.startswith('native-'):
+                first = trial['first_ms']
+                if type(first) not in (float, int) or not 0 <= first <= wait:
+                    raise ValueError('invalid first_ms')
+                row['first_ms'] = first
         ref, hyp = words(target), words(text)
         row['alignment'] = alignment(ref, hyp)
         total.update(row['alignment'])
@@ -134,7 +139,7 @@ def diagnose(raw):
     if report['protocol'] != 'v1' or report['manifest'] != bench.MANIFEST:
         raise ValueError('expected the frozen Derby v1 corpus')
     mode = report['mode']
-    if mode not in ('live-stop-request', 'fixture-launch', 'offline-text'):
+    if mode not in ('native-key-event', 'native-simulation', 'live-stop-request', 'fixture-launch', 'offline-text'):
         raise ValueError('unknown evaluation mode')
     if not isinstance(report['platform'], str) or not report['platform'].strip():
         raise ValueError('missing platform')

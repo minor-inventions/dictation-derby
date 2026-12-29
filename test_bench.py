@@ -67,6 +67,17 @@ class Benchmark(unittest.TestCase):
         with self.assertRaises(ValueError):
             review(report, None, 42)
 
+    def test_native_review(self):
+        rows = [dict(id=r['id'], text=r['target'] + '!', status='ok', wait_ms=50)
+                for r in bench.corpus()]
+        report = dict(manifest=bench.MANIFEST, protocol='v1', reports=[dict(trials=rows)],
+                      mode='native-simulation')
+        with self.assertRaises(ValueError):
+            review(report, None, 42)
+        report['mode'] = 'native-key-event'
+        review(report, lambda a, b: 100, 42)
+        self.assertEqual(report['reports'][0]['summary']['edits_on_success'], 6)
+
     def test_live_sequence_and_failure_cleanup(self):
         app = dict(start=['begin'], stop=['end'])
         row = bench.corpus()[0]

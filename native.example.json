@@ -1,0 +1,4 @@
+[
+  {"name":"App A","version":"example","processing":"local","keyCode":49,"modifiers":["option"],"gesture":"hold"},
+  {"name":"App B","version":"example","processing":"cloud","keyCode":49,"modifiers":["control","option"],"gesture":"toggle"}
+]

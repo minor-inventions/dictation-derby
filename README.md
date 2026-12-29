@@ -76,7 +76,14 @@ and stability. It ignores stdout and adapter clocks. Fixture timing includes
 process launch and any audio processing. Keep these results separate from live
 runs. Run `python3 bench.py my.json` with two or more unique names.
 
-## Compare installed Mac apps (experimental)
+## Native Mac runner (experimental)
+
+[Build and try derby-mac](NATIVE.md) on macOS 14+. Run a headless simulation
+or supervise hold and toggle shortcuts in one AppKit editor. Native reports
+separate time to first text from time to the last observed revision.
+Keep these results separate from the Python hook timings below.
+
+## Compare installed Mac apps with Python hooks (experimental)
 
 Use a supervised, isolated Mac with Python/Tk and a virtual audio loopback.
 Route default output exclusively into the loopback and select only that
