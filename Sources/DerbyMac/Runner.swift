@@ -42,6 +42,18 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
 
   func run() {
     NSApp.delegate = self
+    // A bare AppKit executable has no Edit menu to dispatch Command-V.
+    let menu = NSMenu()
+    let appMenu = NSMenu()
+    appMenu.addItem(
+      withTitle: "Quit Derby", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
+    let edit = NSMenu(title: "Edit")
+    edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(
+      withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+    NSApp.mainMenu = menu
     window.title = "Dictation Derby"
     window.isReleasedWhenClosed = false
     window.delegate = self

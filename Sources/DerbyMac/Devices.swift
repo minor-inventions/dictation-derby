@@ -35,8 +35,9 @@ final class Shortcut {
   private var gesture: Gesture
 
   init(_ app: Adapter) throws {
-    guard let down = CGEvent(keyboardEventSource: nil, virtualKey: app.keyCode, keyDown: true),
-      let up = CGEvent(keyboardEventSource: nil, virtualKey: app.keyCode, keyDown: false)
+    let source = CGEventSource(stateID: .hidSystemState)
+    guard let down = CGEvent(keyboardEventSource: source, virtualKey: app.keyCode, keyDown: true),
+      let up = CGEvent(keyboardEventSource: source, virtualKey: app.keyCode, keyDown: false)
     else { throw Problem("Could not prepare shortcut.") }
     let flags: [String: CGEventFlags] = [
       "control": .maskControl, "command": .maskCommand,
@@ -47,9 +48,10 @@ final class Shortcut {
     if app.keyCode == 58 || app.keyCode == 61 {
       down.type = .flagsChanged
       up.type = .flagsChanged
+      // Keep the non-coalesced flag on both edges, as on hardware modifier events.
       let side = app.keyCode == 58 ? NX_DEVICELALTKEYMASK : NX_DEVICERALTKEYMASK
-      down.flags = [.maskAlternate, CGEventFlags(rawValue: UInt64(side))]
-      up.flags = []
+      down.flags = [.maskAlternate, CGEventFlags(rawValue: UInt64(side) | 0x100)]
+      up.flags = CGEventFlags(rawValue: 0x100)
     }
     self.down = down
     self.up = up
