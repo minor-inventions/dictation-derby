@@ -28,7 +28,9 @@ Derby records whatever lands in its editor. It does not identify the source.
    entries. Supply the real name, version and processing mode for each.
    Configure each target app with its own global Space shortcut (keyCode 49)
    using option or control, optionally with shift or command. Use `hold`
-   for push-to-talk or `toggle` for two taps. Check for system conflicts.
+   for push-to-talk or `toggle` for two taps. For a lone Option key set
+   `keyCode` to 58 (left) or 61 (right), `modifiers` to `[]` and `gesture`
+   to `hold`. Check for system conflicts.
 2. Set the Mac's default input and output to the same virtual loopback device.
    Select that input in each app too. Verify each app starts idle, accepts
    posted shortcuts and inserts into a plain editor. Derby can check the

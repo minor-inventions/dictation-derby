@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Carbon
 import CoreAudio
 import DerbyCore
 
@@ -43,6 +44,13 @@ final class Shortcut {
     ]
     down.flags = app.modifiers.reduce(CGEventFlags()) { $0.union(flags[$1]!) }
     up.flags = down.flags
+    if app.keyCode == 58 || app.keyCode == 61 {
+      down.type = .flagsChanged
+      up.type = .flagsChanged
+      let side = app.keyCode == 58 ? NX_DEVICELALTKEYMASK : NX_DEVICERALTKEYMASK
+      down.flags = [.maskAlternate, CGEventFlags(rawValue: UInt64(side))]
+      up.flags = []
+    }
     self.down = down
     self.up = up
     gesture = Gesture(toggle: app.gesture == "toggle")

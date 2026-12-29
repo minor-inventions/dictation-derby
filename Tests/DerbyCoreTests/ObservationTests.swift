@@ -94,3 +94,20 @@ extension ObservationTests {
     }
   }
 }
+
+extension ObservationTests {
+  func testOptionHold() throws {
+    for code in [58, 61] {
+      let config = """
+        [{"name":"Test","version":"1","processing":"local","keyCode":\(code),"modifiers":[],"gesture":"hold"}]
+        """
+      XCTAssertEqual(try Adapter.load(Data(config.utf8)).first?.keyCode, UInt16(code))
+      for invalid in [
+        config.replacingOccurrences(of: "hold", with: "toggle"),
+        config.replacingOccurrences(of: "[]", with: "[\"option\"]"),
+      ] {
+        XCTAssertThrowsError(try Adapter.load(Data(invalid.utf8)))
+      }
+    }
+  }
+}

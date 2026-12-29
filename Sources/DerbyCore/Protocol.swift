@@ -43,16 +43,18 @@ public struct Adapter: Codable {
     var shortcuts = Set<String>()
     for app in apps {
       let shortcut = app.modifiers.sorted().joined(separator: "+") + String(app.keyCode)
+      let space =
+        app.keyCode == 49 && app.modifiers.isSubset(of: ["option", "control", "shift", "command"])
+        && (app.modifiers.contains("control") || app.modifiers.contains("option"))
+      let option = [58, 61].contains(app.keyCode) && app.modifiers.isEmpty && app.gesture == "hold"
       guard
         [app.name, app.version, app.processing].allSatisfy({
           !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }), ["hold", "toggle"].contains(app.gesture),
-        app.keyCode == 49, !app.modifiers.isEmpty,
-        app.modifiers.isSubset(of: ["option", "control", "shift", "command"]),
-        app.modifiers.contains("control") || app.modifiers.contains("option"),
+        space || option,
         shortcuts.insert(shortcut).inserted
       else {
-        throw Problem("Use unique Option or Control + Space shortcuts and hold or toggle.")
+        throw Problem("Use distinct Option/Control + Space shortcuts or hold a lone Option key.")
       }
     }
     return apps
