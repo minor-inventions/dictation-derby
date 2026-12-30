@@ -136,7 +136,7 @@ def diagnose(raw, version=VERSION):
     reports.validate(report, 'v1', bench.MANIFEST, targets)
     mode = report['mode']
     apps = [score_app(entry, targets, mode, version) for entry in report['reports']]
-    return dict(diagnostics=version, protocol='v1', manifest=bench.MANIFEST,
+    result = dict(diagnostics=version, protocol='v1', manifest=bench.MANIFEST,
                 validator_sha256=hashlib.sha256(Path(reports.__file__).read_bytes()).hexdigest(),
                 input_sha256=hashlib.sha256(raw).hexdigest(),
                 scorer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -144,6 +144,9 @@ def diagnose(raw, version=VERSION):
                 unicode_version=unicodedata.unidata_version,
                 platform=report['platform'], mode=mode, reports=apps,
                 complete=all(a['summary']['successes'] == len(targets) for a in apps))
+    if mode == 'native-key-event' and report.get('warmup') == 'detail-v1/en-us-invite-0':
+        result['warmup'] = report['warmup']
+    return result
 
 
 if __name__ == '__main__':
