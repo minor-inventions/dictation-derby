@@ -6,6 +6,36 @@ Dictation Derby compares Mac dictation apps on the same audio in the same
 editor. Measure how long you wait, how often the text needs no changes,
 and how much time you spend fixing it.
 
+## Quick start · Derby 0.3
+
+From the checkout, run `./derby --help` for the full command list. Python
+3.9+ is enough for the portable demo, validation and scoring.
+
+```sh
+./derby demo
+./derby report
+```
+
+On macOS 14+ with Swift 5.9+, try `./derby run --simulate` to build and
+check the native runner without posting shortcuts or playing audio.
+
+For a [supervised Mac comparison](NATIVE.md#guided-setup), use an isolated
+desktop and a virtual loopback. The wizard only saves Derby settings. You
+control each app's input and shortcuts. Apps may send audio to a provider.
+
+```sh
+./derby setup
+./derby doctor
+# After resolving any checks, calibrate each app and run the six clips.
+./derby run
+./derby report --json
+```
+
+Select saved apps in a specific order with
+`./derby run --apps morse,wispr-flow,superwhisper`. For a rehearsal without
+a scored run, use `./derby calibrate`. Each live run repeats the warmup.
+The existing Python scripts and direct Swift commands remain available.
+
 ## Try the demo
 
 Run two scripted adapters
@@ -25,7 +55,7 @@ numbers test the harness. They say nothing about a dictation product.
 
 ## Check a report
 
-Derby 0.2 validates raw reports before scoring or opening the review editor.
+Derby validates raw reports before scoring or opening the review editor.
 Run either check locally without Tk, audio playback or shortcut access.
 
 ```sh

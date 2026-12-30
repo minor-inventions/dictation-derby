@@ -124,8 +124,10 @@ public struct Report: Encodable {
   public let platform = ProcessInfo.processInfo.operatingSystemVersionString
   public let `protocol` = "v1"
   public let manifest = DerbyCore.manifest
-  public let runner = "derby-mac-1"
-  public init(apps: [Adapter], trials: [[Trial]], simulation: Bool) {
+  public let runner = "derby-mac-2"
+  public let warmup: String?
+  public init(apps: [Adapter], trials: [[Trial]], simulation: Bool, calibrated: Bool = false) {
+    warmup = calibrated ? "detail-v1/" + calibrationID : nil
     reports = zip(apps, trials).map { Entry(app: $0, trials: $1) }
     mode = simulation ? "native-simulation" : "native-key-event"
   }

@@ -17,7 +17,78 @@ global shortcuts or an editor window. Both example adapters should show six
 successful observations, first text at 125 ms and final text at 250 ms.
 These values are scripted. Never rank products using `native-simulation`.
 
-## Supervised live run
+## Guided setup
+
+Use an isolated desktop. Silence other audio and notifications. Only use
+synthetic audio. A dictation app may send it to a provider or replace your
+clipboard. The editor records whatever text arrives during scored trials.
+Keep the raw files private.
+
+1. Run `./derby setup`. Choose IDs from the table or enter a new ID for a
+   custom app. A comma-separated list sets the initial order. The wizard
+   reads versions from known bundles under `/Applications` and
+   `~/Applications`. It shows the OS version for Apple Dictation. Confirm
+   each version, processing mode, gesture and shortcut. Use `unknown` for
+   processing if you cannot verify where an app runs.
+2. Set each shortcut in its app. These are **suggested bindings**. Derby
+   cannot read or modify app preferences, detect OS conflicts or confirm
+   which app will respond. Avoid bindings already used by other apps or
+   accessibility features. Use another binding if needed.
+3. Select the same virtual loopback device for the Mac's default input
+   and output and for each dictation app's microphone. Start the apps
+   and verify they are idle. Leave physical microphones out of the path.
+4. Run `./derby doctor`. It builds the runner, verifies and decodes the
+   audio, checks the default virtual route and macOS shortcut-posting
+   access, and validates the saved bindings. It never posts a shortcut,
+   plays audio or changes permissions. Exit 1 means setup is incomplete.
+   Exit 2 indicates an invalid configuration or build error.
+5. Run `./derby run`. Click **Play calibration** for each app. Wait for
+   “Invite Nina Patel to lunch.” Check the intended app started and stopped,
+   and that the inserted text came from the clip. Choose **Confirm and
+   continue** or **End run**. Each scored trial still requires a click.
+   Keep the editor focused. Restore your audio settings after the run.
+
+| App ID | Suggested gesture | Suggested shortcut |
+| --- | --- | --- |
+| `morse` or `morse-dev` | hold | `option+space` |
+| [`wispr-flow`](https://docs.wisprflow.ai/articles/2612050838-Supported-%26-Unsupported-Keyboard-Hotkey-Shortcuts) | hold | `control+option+space` |
+| [`superwhisper`](https://superwhisper.com/docs/modes/modes) | toggle | `option+shift+space` |
+| [`apple-dictation`](https://support.apple.com/guide/mac-help/mh40584/mac) | toggle | `control+option+shift+space` |
+
+The setup wizard accepts combinations of `option` or `control` with
+`space`, optionally adding `shift` or `command`. For hold gestures it also
+accepts `left-option` or `right-option`. Pick distinct shortcuts if using
+both Morse builds. Only use a toggle if a second tap actually stops the app.
+
+### Files and repeat runs
+
+- Save an alternate config with `./derby setup --config results/other.json`.
+  Pass that same option to `doctor`, `calibrate` or `run`. The default is
+  `results/apps.json`. Setup replaces the selected list only after approval.
+  Rerun setup after a detected app changes version or moves.
+- `./derby calibrate --apps morse,wispr-flow` checks just those two saved
+  IDs without writing a report. A guided run always starts fresh. The
+  warmup uses one pinned detail-v1 clip outside the six v1 cases. Its text
+  and timing never enter the report. The raw `warmup` field records its ID.
+  Compare guided runs with other runs using the same warmup conditions.
+- `./derby run --simulate` defaults to the example configuration. Supply a
+  config or saved IDs to simulate your own apps. No live settings are needed.
+- `demo` and `run` save private, timestamped files under `results/`.
+  Give `-o PATH` to choose a new file. Existing files are never overwritten.
+  `./derby report` finds the most recently modified `results/derby-*.json`.
+  For a custom path use `./derby report PATH`. Add `--json` for diagnostics
+  without transcript text or commands. App labels and platform remain visible.
+- If calibration fails, check the app's input, recording state, shortcut,
+  paste access and other apps using those keys. Use **End run** to stop.
+  Confirm recording stopped before retrying. No calibration failure enters
+  the scores. An interruption during scoring saves a partial report and
+  returns 1. Discard the comparison and rerun once the cause is resolved.
+
+## Direct supervised live run
+
+The original `--live` interface below skips calibration. Use the guided
+commands above for the checked warmup path.
+
 
 Use a dedicated desktop. Global shortcuts can trigger other apps and the
 dictation software may send audio to a provider or change your clipboard.

@@ -11,9 +11,17 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private let apps: [Adapter]
   private let clips: [Clip]
   private let routeID: AudioDeviceID
-  private var queue: [(app: Int, clip: Int)]
-  private(set) var trials: [[Trial]]
-  private(set) var complete = false
+  private let warmup: Clip?
+  private(set) var session: Session
+  private var current: (app: Adapter, clip: Clip)? {
+    switch session.step {
+    case .calibrate(let app):
+      return warmup.map { (apps[app], $0) }
+    case .measure(let app, let clip):
+      return (apps[app], clips[clip])
+    default: return nil
+    }
+  }
 
   private let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 610, height: 365),
@@ -31,12 +39,12 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private enum Phase { case ready, starting, playing, waiting, finished }
   private var phase = Phase.ready
 
-  init(apps: [Adapter], clips: [Clip], routeID: AudioDeviceID) {
+  init(apps: [Adapter], clips: [Clip], warmup: Clip?, routeID: AudioDeviceID) {
     self.apps = apps
     self.clips = clips
     self.routeID = routeID
-    queue = order(apps: apps.count, clips: clips.count)
-    trials = Array(repeating: [], count: apps.count)
+    self.warmup = warmup
+    session = Session(apps: apps.count, clips: clips.count, calibrate: warmup != nil)
     super.init()
   }
 
@@ -89,31 +97,50 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
 
   private func ready() {
     phase = .ready
-    let item = queue[0]
-    let app = apps[item.app]
-    title.stringValue = "\(app.name)   /   \(clips[item.clip].id)   ·   \(queue.count) left"
-    status.stringValue = "Check loopback and shortcut. Keep this window focused during playback."
     field.isEditable = false
     button.isEnabled = true
+    switch session.step {
+    case .confirm(let app):
+      title.stringValue = "Did " + apps[app].name + " insert this and stop?"
+      status.stringValue = "Expect “Invite Nina Patel to lunch.” If the wrong app responded, end the run."
+      button.title = "Confirm and continue"
+    case .calibrate(let app):
+      field.string = ""
+      title.stringValue = "Calibrate " + apps[app].name + "  ·  unscored"
+      status.stringValue = "Check the virtual input, watch this app start and stop, and keep focus here."
+      button.title = "Play calibration"
+    case .measure(let app, let clip):
+      let remaining = apps.count * clips.count - session.trials.reduce(0) { $0 + $1.count }
+      title.stringValue = "\(apps[app].name)   /   \(clips[clip].id)   ·   \(remaining) left"
+      status.stringValue = "Check loopback and shortcut. Keep this window focused during playback."
+      button.title = "Run this clip"
+    case .finished: stopSession()
+    }
   }
 
   @objc private func begin() {
     guard phase == .ready else { return }
-    let item = queue[0]
+    if case .confirm = session.step {
+      field.string = ""
+      session.confirm()
+      ready()
+      return
+    }
+    guard let item = current else { return }
     do {
       guard CGPreflightPostEventAccess(), try route() == routeID else {
         return fail("Shortcut access or route changed")
       }
-      let audio = try AVAudioPlayer(data: clips[item.clip].audio)
+      let audio = try AVAudioPlayer(data: item.clip.audio)
       audio.delegate = self
       guard audio.prepareToPlay() else { return fail("Audio unavailable") }
       player = audio
       field.string = ""
       field.isEditable = true
       guard window.makeFirstResponder(field), focused else { return fail("Editor lost focus") }
-      let keys = try Shortcut(apps[item.app])
+      let keys = try Shortcut(item.app)
       button.isEnabled = false
-      observation = Observation(id: clips[item.clip].id)
+      observation = Observation(id: item.clip.id)
       shortcut = keys
       phase = .starting
       status.stringValue = "Starting dictation…"
@@ -167,7 +194,7 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
 
   private func fail(_ reason: String) {
     guard phase != .finished else { return }
-    finish(Trial(id: clips[queue[0].clip].id, status: "error", reason: reason))
+    finish(Trial(id: current?.clip.id ?? "calibration", status: "error", reason: reason))
   }
 
   private func finish(_ trial: Trial) {
@@ -178,9 +205,15 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     player = nil
     release()
     observation = nil
-    trials[queue.removeFirst().app].append(trial)
-    if trial.status == "ok" && !queue.isEmpty { return ready() }
-    complete = trial.status == "ok" && queue.isEmpty
+    session.record(trial)
+    if trial.status != "ok" {
+      fputs("Derby: " + (trial.reason ?? "No stable text. Check the app input and shortcut.") + "\n", stderr)
+    }
+    ready()
+  }
+
+  private func stopSession() {
+    phase = .finished
     NSApp.stop(nil)
     if let wake = NSEvent.otherEvent(
       with: .applicationDefined, location: .zero, modifierFlags: [],
