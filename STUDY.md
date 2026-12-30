@@ -64,8 +64,9 @@ subtracting the two displayed medians.
 
 Derby draws 2,000 bootstrap samples with replacement using seed 4104.
 Each sample draws as many groups as the original. A group contains all
-recordings from one speaker for human-v1, or one clip for the synthetic
-suites. Both apps and every round stay together. The estimate is weighted
+recordings from one human speaker, all prompts for one generated voice,
+or one clip for the bundled synthetic suites. Both apps and every round
+stay together. The estimate is weighted
 by observations, so people with more recordings contribute more. The
 2.5th and 97.5th nearest-rank percentiles give an exploratory 95% interval.
 Below five independent groups Derby suppresses the interval. Missing

@@ -18,10 +18,29 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python }}
       - run: python3 -m unittest -v
+      - name: Validate public voice contributions
+        run: ./derby suites --community-only
+      - name: Require new versions for changes to contributed datasets
+        if: github.event_name == 'pull_request'
+        run: |
+          # A contributor can withdraw a whole directory. Revisions need a fresh name.
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+          def paths(*args):
+              return {path.split(b'/')[1] for path in subprocess.check_output(
+                  ['git', args[0], '-z', *args[1:], '--', 'community/']).split(b'\0') if path}
+          prior = paths('ls-tree', '-r', '--name-only', 'HEAD^1')
+          changed = paths('diff', '--name-only', '--no-renames', 'HEAD^1', 'HEAD')
+          for name in prior & changed:
+              if (Path('community') / name.decode()).exists():
+                  raise SystemExit('Use a new version for revised contributions.')
+          PY
       - name: Verify the documented demo
         run: |
           mkdir -p results
@@ -37,6 +56,21 @@ jobs:
           assert [(s['exact'], s['character_edits_on_success'],
                    s['alignment_on_success']['errors']) for s in summaries] == [(6, 0, 0), (1, 24, 5)]
           PY
+
+  livekit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Exercise the SDK with a simulated speech gateway
+        run: |
+          python -m pip install --only-binary=:all: 'livekit-agents==1.9.7'
+          python -m unittest -v test_livekit_provider
 
   native:
     runs-on: macos-15
@@ -136,4 +170,21 @@ jobs:
           page = Path('results/condition.html').read_text()
           assert '15 dB SNR' in page and 'Scripted results' in page
           assert 'Friday' not in page and 'correction-01' not in page
+          PY
+      - name: Render local voices and rehearse a generated race without playback
+        run: |
+          swiftc tools/credentials.swift -o results/derby-credentials
+          npm install --prefix .tools --ignore-scripts mespeak@2.0.2
+          ./derby generate --provider local --voices 2 --ids correction-01,developer-01 --output check-v1
+          ./derby race --simulate --suite check-v1 -o results/generated.json
+          ./derby validate results/generated.json
+          ./derby report results/generated.json --json > results/generated-scores.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          scores = json.loads(Path('results/generated-scores.json').read_bytes())
+          assert scores['speech']['track'] == 'generated'
+          assert len(scores['reports'][0]['summary']['by_voice']) == 2
+          rows = json.loads(Path('results/generated/check-v1/manifest.json').read_bytes())
+          assert len({row['sha256'] for row in rows}) == 4
           PY

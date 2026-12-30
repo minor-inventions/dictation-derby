@@ -93,4 +93,6 @@ the isolated loopback setup and verify that each app and its providers may
 receive the recordings. Live human audio requires the separate
 `--allow-human-audio` flag. The [human suite privacy rules](HUMAN.md)
 apply. Each manifest pins the audio, reference, scenario library and split.
-Keep the suite, source recordings and raw reports private.
+Keep the suite, source recordings and raw reports private. If you decide
+to contribute selected scripted takes, [audit them and prepare a separate
+public copy](PUBLISH.md).

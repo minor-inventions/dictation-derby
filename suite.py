@@ -49,10 +49,39 @@ def _personal(rows):
     return selected
 
 
+def _community(rows):
+    import scenarios
+    import registry
+    library = {r['id']: r for r in scenarios.select() if r['target']}
+    selected, speakers, seen = {}, {}, set()
+    for row in rows:
+        name = row.get('contribution')
+        registry.check_name(name)
+        speaker, key = row['speaker'], row.get('scenario_id')
+        if (row.get('source') != 'community' or row.get('split') != 'dev'
+                or row.get('scenario_sha256') != scenarios.SHA256
+                or not isinstance(key, str) or key not in library or (speaker, key) in seen
+                or row['category'] != library[key]['category'] or row['target'] != library[key]['target']
+                or speakers.setdefault(speaker, name) != name):
+            raise ValueError('Expected unique, unchanged community development prompts per speaker.')
+        selected[row['id']] = library[key]
+        seen.add((speaker, key))
+    if len(set(speakers.values())) != len(speakers):
+        raise ValueError('Use one speaker per contribution.')
+    return selected
+
+
 def _speech(rows):
     import conditions
     context, prompts = {}, {}
-    if any(r.get('source') == 'personal' or 'scenario_id' in r for r in rows):
+    if rows[0].get('source') == 'generated':
+        import generate
+        prompts = generate.validate_rows(rows)
+        context.update(track='generated', split='dev')
+    elif rows[0].get('source') == 'community':
+        prompts = _community(rows)
+        context.update(track='community', split='dev')
+    elif any(r.get('source') in ('personal', 'generated', 'community') or 'scenario_id' in r for r in rows):
         prompts = _personal(rows)
         context.update(track='personal', split=rows[0]['split'])
     elif any(r.get('collection') == 'read-v1' for r in rows):
@@ -70,13 +99,22 @@ def _speech(rows):
 
 def for_run(name, human_dir=None):
     # Personal suites share the native human audio protections and speaker grouping.
-    if name not in PERSONAL:
+    if name in NAMES:
         return load(name, human_dir)
+    if name not in PERSONAL:
+        import registry
+        corpus = registry.resolve(name)
+        if human_dir is not None:
+            import conditions
+            variant = load('human-v1', human_dir)
+            conditions.verify_pair(corpus, variant)
+            return variant
+        return corpus
     directory = human_dir or ROOT / 'results' / name
     if not directory.exists():
         raise ValueError(f'Missing {name} recordings. Run ./derby record --split {PERSONAL[name]} first.')
     corpus = load('human-v1', directory)
-    if not corpus.scenarios or corpus.context['split'] != PERSONAL[name]:
+    if corpus.context.get('track') != 'personal' or corpus.context['split'] != PERSONAL[name]:
         raise ValueError('Personal recordings do not match the requested split.')
     return corpus
 
@@ -152,7 +190,14 @@ def extended(report):
 def checked(report, human_dir=None, review=False):
     if not isinstance(report, dict):
         raise ValueError('Expected a raw report object.')
-    if 'personal_suite' in report:
+    if 'named_suite' in report:
+        import registry
+        name = report['named_suite']
+        registry.check_name(name)
+        if report.get('protocol') != 'human-v1' or 'personal_suite' in report:
+            raise ValueError('Conflicting suite metadata.')
+        corpus = for_run(name, human_dir)
+    elif 'personal_suite' in report:
         name = report['personal_suite']
         if report.get('protocol') != 'human-v1' or not isinstance(name, str) or name not in PERSONAL:
             raise ValueError('Unknown personal suite.')

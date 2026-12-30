@@ -248,7 +248,8 @@ def speech_label(data):
     speech = data.get('speech', {})
     parts = []
     if speech.get('track'):
-        title = 'Personal dictation' if speech['track'] == 'personal' else 'LibriSpeech read speech'
+        title = {'personal': 'Personal dictation', 'community': 'Community recordings',
+                 'generated': 'Generated speech', 'read-v1': 'LibriSpeech read speech'}[speech['track']]
         parts.append(title + ' · ' + speech['split'])
     condition = speech.get('condition')
     if 'noise_test' in data:
@@ -290,7 +291,7 @@ def render(pair, estimates=None):
             lines.append('  Additional categories in JSON.')
     estimates = estimates or pair.get('paired')
     if estimates:
-        unit = 'speaker' if human else 'clip'
+        unit = study.group_unit(pair['protocol'], pair.get('speech', {}))
         lines.append(f"  Candidate minus baseline · {estimates['units']} {unit} groups")
     elif pair['complete']:
         lines.append('  Candidate minus baseline')

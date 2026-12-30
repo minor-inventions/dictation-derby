@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.6
+# Raw report format · Derby 0.7
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -41,8 +41,23 @@ trial, including failures. Supply the whole manifest in order for each
 round before starting the next. A partial run can omit a trailing suffix.
 Single-round legacy reports stay unchanged. Use `./derby validate FILE`
 and `./derby report FILE`. Add `--human-dir DIR` to both commands if a
-human corpus lives outside the default location. Reports never select a
-local directory on the reader's behalf.
+human corpus lives outside the default location. Derby never reads arbitrary paths
+from a raw report.
+
+Named generated and community suites share the `human-v1` WAV format and
+live permission gate. Their `named_suite` field selects a versioned name
+from `./derby suites`. Derby checks the manifest and audio when rescoring.
+Keep the original datasets available, including each source of a composed
+collection. For a noisy run, also supply the variant with `--human-dir`.
+Derby verifies its bytes against the named clean suite.
+
+In scored JSON, `speech.track` distinguishes `generated` and `community`.
+The summary lists `by_voice` or `by_speaker` in order of first appearance
+in the manifest. Each group uses all attempts for exact matches and
+successful trials for word errors. Native live runs include lower median
+first and final text times in milliseconds for successes. Repeats stay
+together when resampling. These groups describe this sample only. Voice
+IDs, credits and model settings remain in the local dataset manifest.
 
 For an offline adapter, load the corpus with `suite.load('developer-v1')`
 or `suite.load('human-v1', Path('results/my-set'))`. Set `protocol` and
