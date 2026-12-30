@@ -81,7 +81,7 @@ def detail(key, ref, hyp, text):
     return 'match' if hyp[len(left):end] == ref[len(left):len(ref)-len(right)] else 'mismatch'
 
 
-def score_app(entry, targets, mode, version=VERSION):
+def score_app(entry, targets, mode, version=VERSION, *, v1_slots=True):
     app = entry['app']
     info = {k: app[k] for k in ('name', 'version', 'processing') if k in app}
     trials = entry['trials']
@@ -99,7 +99,7 @@ def score_app(entry, targets, mode, version=VERSION):
         status = row['status']
         counts[status] += 1
         if status != 'ok':
-            if key in SLOTS:
+            if v1_slots and key in SLOTS:
                 details[key] = status
             continue
         text = trial['text']
@@ -113,7 +113,7 @@ def score_app(entry, targets, mode, version=VERSION):
         row['character_edits'] = bench.edits(target, text)
         edits += row['character_edits']
         exact += int(text == target)
-        if key in SLOTS:
+        if v1_slots and key in SLOTS:
             details[key] = detail(key, ref, hyp, text)
     attempts = len(targets) - counts['unattempted']
     success = counts['ok']
@@ -123,7 +123,7 @@ def score_app(entry, targets, mode, version=VERSION):
                    exact_per_attempt=exact / attempts if attempts else None,
                    character_edits_on_success=edits if success else None,
                    alignment_on_success=dict(total) if success else None,
-                   wer_on_success=total['errors'] / total['reference_words'] if success else None,
+                   wer_on_success=total['errors'] / total['reference_words'] if total['reference_words'] else None,
                    details=details)
     return dict(app=info, summary=summary, trials=rows)
 

@@ -19,8 +19,8 @@ These values are scripted. Never rank products using `native-simulation`.
 
 ## Guided setup
 
-Use an isolated desktop. Silence other audio and notifications. Only use
-synthetic audio. A dictation app may send it to a provider or replace your
+Use an isolated desktop. Silence other audio and notifications. Use bundled synthetic clips for setup. Human
+recordings require [separate permission](HUMAN.md). A dictation app may send it to a provider or replace your
 clipboard. The editor records whatever text arrives during scored trials.
 Keep the raw files private.
 
@@ -84,6 +84,19 @@ both Morse builds. Only use a toggle if a second tap actually stops the app.
   the scores. An interruption during scoring saves a partial report and
   returns 1. Discard the comparison and rerun once the cause is resolved.
 
+## Repeated comparisons
+
+`./derby run --suite developer-v1 --repeats 2` schedules each clip twice
+for each configured app. A guided run calibrates each app once before
+round one. Check the round, clip number and remaining count in the window.
+Each trial still requires a click. The runner checks all WAV hashes before
+the first shortcut and rechecks imported bytes at playback. An interruption
+ends the entire session. Save any partial results for diagnosis only.
+
+Use the [human import guide](HUMAN.md) before a human run. The default
+six-clip run keeps its previous format. [Study reports](STUDY.md) cover
+the new suites and multi-round runs.
+
 ## Direct supervised live run
 
 The original `--live` interface below skips calibration. Use the guided
@@ -136,7 +149,8 @@ window confirms stability and is excluded from the reported wait. Changes
 after that window can be missed. Never pool these timings with Python
 hooks, offline replay or simulation.
 
-Playback has a 15 second watchdog. Blank or unstable text after 10 seconds
+Playback has a watchdog of 15 seconds or the clip duration plus five seconds,
+whichever is longer. Blank or unstable text after 10 seconds
 from stop is a timeout. Focus loss during a trial, observed route changes,
 playback errors and cancellation abort the run. Derby attempts to stop the
 active shortcut once, emits partial results and exits 1. Invalid setup exits

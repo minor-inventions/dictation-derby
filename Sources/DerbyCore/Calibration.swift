@@ -24,12 +24,20 @@ public struct Session {
   public private(set) var trials: [[Trial]]
   public private(set) var complete = false
   public private(set) var calibrated = false
-  private var queue: [(app: Int, clip: Int)]
+  public let repeats: Int?
+  public private(set) var round = 1
+  private let clipCount: Int
+  private var queue: ArraySlice<(app: Int, clip: Int)>
+  public var remaining: Int {
+    queue.count + ((repeats ?? 1) - round) * clipCount * trials.count
+  }
 
-  public init(apps: Int, clips: Int, calibrate: Bool) {
-    precondition(apps > 0 && (calibrate || clips > 0))
+  public init(apps: Int, clips: Int, calibrate: Bool, repeats: Int? = nil) {
+    precondition(apps > 0 && (calibrate || clips > 0) && (1...10).contains(repeats ?? 1))
+    self.repeats = repeats
+    clipCount = clips
     trials = Array(repeating: [], count: apps)
-    queue = order(apps: apps, clips: clips)
+    queue = order(apps: apps, clips: clips)[...]
     step = calibrate ? .calibrate(0) : .measure(0, 0)
   }
 
@@ -40,7 +48,9 @@ public struct Session {
     case .confirm:
       step = .finished // Cancelled while the operator inspected the text.
     case .measure(let app, _):
-      trials[app].append(trial)
+      var measured = trial
+      measured.repeat = repeats == nil ? nil : round
+      trials[app].append(measured)
       queue.removeFirst()
       if trial.status == "ok" { advance() } else { step = .finished }
     case .finished: break
@@ -58,6 +68,10 @@ public struct Session {
   }
 
   private mutating func advance() {
+    if queue.isEmpty, round < (repeats ?? 1), clipCount > 0 {
+      round += 1
+      queue = order(apps: trials.count, clips: clipCount, roundIndex: round - 1)[...]
+    }
     if let next = queue.first {
       step = .measure(next.app, next.clip)
     } else {

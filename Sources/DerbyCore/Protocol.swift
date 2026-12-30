@@ -10,6 +10,7 @@ public struct Clip: Decodable {
   public let id: String
   let sha256: String
   public var audio = Data()
+  var file: URL?
   enum CodingKeys: CodingKey { case id, sha256 }
 }
 
@@ -36,7 +37,10 @@ public struct Adapter: Codable {
   public let gesture: String
 
   public static func load(_ data: Data) throws -> [Adapter] {
-    let apps = try JSONDecoder().decode([Adapter].self, from: data)
+    try validated(JSONDecoder().decode([Adapter].self, from: data))
+  }
+
+  static func validated(_ apps: [Adapter]) throws -> [Adapter] {
     guard !apps.isEmpty, Set(apps.map(\.name)).count == apps.count else {
       throw Problem("Each app needs a distinct name.")
     }
@@ -66,6 +70,7 @@ public struct Trial: Codable {
   public let text: String?
   public let wait_ms, first_ms: Double?
   public let reason: String?
+  public internal(set) var `repeat`: Int?
 
   public init(
     id: String, status: String, text: String? = nil, wait: Double? = nil,
@@ -122,19 +127,27 @@ public struct Report: Encodable {
   public let reports: [Entry]
   public let mode: String
   public let platform = ProcessInfo.processInfo.operatingSystemVersionString
-  public let `protocol` = "v1"
-  public let manifest = DerbyCore.manifest
-  public let runner = "derby-mac-2"
+  public let `protocol`, manifest, runner: String
+  public let repeats: Int?
   public let warmup: String?
-  public init(apps: [Adapter], trials: [[Trial]], simulation: Bool, calibrated: Bool = false) {
+  public init(
+    apps: [Adapter], trials: [[Trial]], simulation: Bool, calibrated: Bool = false,
+    suite: Suite? = nil
+  ) {
+    self.protocol = suite?.protocol ?? "v1"
+    manifest = suite?.manifest ?? DerbyCore.manifest
+    runner = suite == nil ? "derby-mac-2" : "derby-mac-3"
+    repeats = suite?.repeats
     warmup = calibrated ? "detail-v1/" + calibrationID : nil
     reports = zip(apps, trials).map { Entry(app: $0, trials: $1) }
     mode = simulation ? "native-simulation" : "native-key-event"
   }
 }
 
-public func order(apps: Int, clips: Int) -> [(app: Int, clip: Int)] {
-  (0..<clips).flatMap { clip in (0..<apps).map { ((clip + $0) % apps, clip) } }
+public func order(apps: Int, clips: Int, roundIndex: Int = 0) -> [(app: Int, clip: Int)] {
+  (0..<clips).flatMap { clip in
+    (0..<apps).map { ((clip + roundIndex + $0) % apps, clip) }
+  }
 }
 
 /// A cancelled hold must release Space. A cancelled toggle needs one more tap.

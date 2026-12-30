@@ -29,7 +29,7 @@ def loads(raw):
         raise ValueError('report nested too deeply') from exc
 
 
-def _string(value, field):
+def require_string(value, field):
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f'expected nonblank {field}')
     value.encode('utf-8')  # Reject unpaired surrogates before output or Tk.
@@ -40,29 +40,32 @@ def _milliseconds(value, field):
         raise ValueError(f'invalid {field}')
 
 
-def validate(report, protocol, manifest, ids, *, review=False):
+def validate(report, protocol, manifest, ids, *, review=False, repeats=None):
     """Accept an ordered prefix for diagnostics. Review requires every success."""
     if not isinstance(report, dict) or report.get('protocol') != protocol or report.get('manifest') != manifest:
         raise ValueError(f'expected the frozen {protocol} corpus')
+    if repeats is None and 'repeats' in report:
+        raise ValueError('Use ./derby report for repeated runs.')
     mode = report.get('mode')
     if review and mode not in REVIEW_MODES:
         raise ValueError('review requires mode fixture-launch, live-stop-request or native-key-event')
     if mode not in MODES or (protocol == 'detail-v1' and mode != 'offline-text'):
         raise ValueError(f'invalid mode for {protocol}')
-    _string(report.get('platform'), 'platform')
+    require_string(report.get('platform'), 'platform')
     entries = report.get('reports')
     if not isinstance(entries, list) or not entries:
         raise ValueError('expected nonempty reports array')
     names = set()
-    expected = list(ids)
+    clips = list(ids)
+    expected = clips * (repeats or 1)
     for index, entry in enumerate(entries):
         if not isinstance(entry, dict) or not isinstance(entry.get('app'), dict):
             raise ValueError(f'reports[{index}] needs an app object')
         app = entry['app']
-        _string(app.get('name'), 'app.name')
+        require_string(app.get('name'), 'app.name')
         for field in ('processing', 'version'):
             if field in app:
-                _string(app[field], 'app.' + field)
+                require_string(app[field], 'app.' + field)
         if app['name'] in names:
             raise ValueError('duplicate adapter name')
         names.add(app['name'])
@@ -71,9 +74,14 @@ def validate(report, protocol, manifest, ids, *, review=False):
             raise ValueError('expected trials array within corpus size')
         if review and len(trials) != len(expected):
             raise ValueError('review requires complete successful runs')
-        for clip_id, trial in zip(expected, trials):
+        for pos, (clip_id, trial) in enumerate(zip(expected, trials)):
             if not isinstance(trial, dict) or trial.get('id') != clip_id:
                 raise ValueError(f'expected trial {clip_id} in manifest order')
+            if repeats is not None:
+                if type(trial.get('repeat')) is not int or trial['repeat'] != 1 + pos // len(clips):
+                    raise ValueError('Expected one-based repeat numbers in round order.')
+            elif 'repeat' in trial:
+                raise ValueError('Trial repeat requires a top-level repeats count.')
             status = trial.get('status')
             if status not in ('ok', 'timeout', 'error'):
                 raise ValueError(f'invalid status for {clip_id}')
@@ -81,7 +89,7 @@ def validate(report, protocol, manifest, ids, *, review=False):
                 if review:
                     raise ValueError('review requires complete successful runs')
                 continue
-            _string(trial.get('text'), f'text for {clip_id}')
+            require_string(trial.get('text'), f'text for {clip_id}')
             if mode != 'offline-text':
                 _milliseconds(trial.get('wait_ms'), 'wait_ms')
             if mode.startswith('native-'):

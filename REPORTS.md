@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.2
+# Raw report format · Derby 0.4
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -32,21 +32,41 @@ is allowed. The fields below are consumed by the scorers.
 | `trials[].status` | `ok`, `error` or `timeout` |
 | `trials[].text` | Nonblank string on success. Omit text on failures |
 
+## Additional suites and repeats
+
+New `developer-v1`, `human-v1` and multi-round `v1` reports use the
+same fields above with two additions. Include a top-level integer
+`repeats` from 1 through 10, plus a one-based integer `repeat` on every
+trial, including failures. Supply the whole manifest in order for each
+round before starting the next. A partial run can omit a trailing suffix.
+Single-round legacy reports stay unchanged. Use `./derby validate FILE`
+and `./derby report FILE`. Add `--human-dir DIR` to both commands if a
+human corpus lives outside the default location. Reports never select a
+local directory on the reader's behalf.
+
+For an offline adapter, load the corpus with `suite.load('developer-v1')`
+or `suite.load('human-v1', Path('results/my-set'))`. Set `protocol` and
+`manifest` from that object. For each row in `corpus.rows`, pass only
+`corpus.directory / row['audio']` to the recognizer. Join each answer to
+its original ID and round. Declare `mode` as `offline-text`. Keep each
+adapter in the same report for [paired comparisons](STUDY.md). Record the
+model, settings and conversion steps separately.
+
 ## Timing and review
 
 | Mode | Corpus | Required on success | Timed editing |
 | --- | --- | --- | --- |
 | `fixture-launch` | v1 | `wait_ms` | Demo only |
 | `live-stop-request` | v1 | `wait_ms` | Yes |
-| `native-key-event` | v1 | `first_ms`, `wait_ms` | Yes |
-| `native-simulation` | v1 | `first_ms`, `wait_ms` | No |
-| `offline-text` | Both | Timing ignored | No |
+| `native-key-event` | v1, developer-v1, human-v1 | `first_ms`, `wait_ms` | Yes |
+| `native-simulation` | v1, developer-v1, human-v1 | `first_ms`, `wait_ms` | No |
+| `offline-text` | All | Timing ignored | No |
 
 Timing fields for observed trials are numbers from 0 through 10,000 ms,
 the v1 observation deadline. First text cannot follow the final revision.
 Keep all modes separate. Only compare runs with the same corpus and scorer.
 
-Review validates every adapter before opening Tk. It requires every clip
+Timed review validates every adapter before opening Tk. It requires every clip
 to have succeeded and recomputes edits from the observed text. Supplied
 summaries and edit counts cannot change the result. The reviewed file
 retains the raw input fields, including any commands or private metadata.
