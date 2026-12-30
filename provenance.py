@@ -10,7 +10,7 @@ import presets
 import reports
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.7'
+VERSION = '0.8'
 FIELDS = {'build', 'model', 'cleanup', 'vocabulary'}
 
 

@@ -41,6 +41,30 @@ jobs:
               if (Path('community') / name.decode()).exists():
                   raise SystemExit('Use a new version for revised contributions.')
           PY
+      - name: Race two file adapters without playback or cloud access
+        run: |
+          mkdir -p results
+          python3 - <<'PY'
+          import json, sys
+          from pathlib import Path
+          commands = {name: [sys.executable, '-c', f"print('test transcript {name}')", '{audio}']
+                      for name in ('baseline', 'candidate')}
+          Path('results/models.json').write_text(json.dumps(commands))
+          PY
+          ./derby race-models --provider livekit --models deepgram/nova-3 --dry-run
+          ./derby race-models --provider local --config results/models.json --models baseline,candidate -o results/models-run.json
+          ./derby validate results/models-run.json
+          ./derby report results/models-run.json --html results/models.html
+          ./derby report results/models-run.json --json > results/models-scores.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          page = Path('results/models.html').read_text()
+          scores = json.loads(Path('results/models-scores.json').read_bytes())
+          assert scores['mode'] == 'model-race' and scores['complete']
+          assert scores['reports'][0]['summary']['model']['real_time_factor'] > 0
+          assert 'Model leaderboard' in page and 'test transcript' not in page
+          PY
       - name: Verify the documented demo
         run: |
           mkdir -p results
@@ -70,7 +94,7 @@ jobs:
       - name: Exercise the SDK with a simulated speech gateway
         run: |
           python -m pip install --only-binary=:all: 'livekit-agents==1.9.7'
-          python -m unittest -v test_livekit_provider
+          python -m unittest -v test_livekit_provider test_livekit_stt
 
   native:
     runs-on: macos-15

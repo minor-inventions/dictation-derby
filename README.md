@@ -2,11 +2,11 @@
 
 **The finish line is text you can send.**
 
-Dictation Derby compares Mac dictation apps on the same audio in the same
-editor. Measure how long you wait, how often the text needs no changes,
-and how much time you spend fixing it.
+Dictation Derby compares speech recognition models on identical recordings
+and Mac dictation apps in the same editor. Measure how long you wait,
+how often the text needs no changes and how much time you spend fixing it.
 
-## Quick start · Derby 0.7
+## Quick start · Derby 0.8
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -19,6 +19,23 @@ From the checkout, run `./derby --help` for the full command list. Python
 Open the new HTML file locally. The demo uses scripted answers to check
 Derby. HTML and raw reports never replace existing files. Pick fresh names
 each time.
+
+## Race recognition models
+
+Preview a [model race](MODELS.md) without credentials, API calls or
+desktop access. The first model is the baseline.
+
+```sh
+./derby race-models --provider livekit --suite developer-v1 \
+  --models deepgram/nova-3,assemblyai/assemblyai-stt-3-7-realtime-agent \
+  --dry-run
+```
+
+Use [LiveKit](LIVEKIT.md#race-speech-recognition-models) for streaming
+or [run a local recognizer](LOCAL_MODELS.md) on each file. The leaderboard
+shows script and target accuracy, critical errors, timing, reliability and
+estimated cost at rates you supply. Recognition runs need no microphone,
+audio playback or installed dictation apps.
 
 ## Build a personal benchmark
 

@@ -1,8 +1,24 @@
-# Compare apps and builds · Derby 0.7
+# Compare apps and builds · Derby 0.8
 
 Use two raw Derby reports to find changes between builds. Use one report
 to compare apps tested in the same session. Both paths rescore the original
 observations locally. They never run adapter commands.
+
+## Compare recognition models
+
+Use the existing selectors with the model IDs from [model races](MODELS.md).
+
+```sh
+./derby compare results/recognition.json results/recognition.json \
+  --baseline-app deepgram/nova-3 \
+  --candidate-app assemblyai/assemblyai-stt-3-7-realtime-agent \
+  --html results/recognition-comparison.html
+```
+
+Use the same manifest and repeats for comparisons between saved runs.
+Model timing and cost summaries appear under each side's `model` in JSON.
+File and streaming runs can be compared for accuracy. Their elapsed
+times cover different work. Model and desktop app modes cannot be paired.
 
 ## Compare two saved runs
 

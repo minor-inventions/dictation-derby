@@ -94,7 +94,7 @@ umask 077
   formatting or wording can qualify. Choose **Needs editing** for an
   ordinary fix. Choose **Critical error** when the draft changes the
   intended action, name, amount or technical detail in a consequential
-  way. This untimed task accepts complete native or offline runs.
+  way. This untimed task accepts complete native, offline or model runs.
 - **Timed editing** requires matching the target exactly. Reading and
   accepting an unchanged draft still take time. In a complete native
   study report, the projection in minutes per 100 takes equals the mean

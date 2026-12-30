@@ -25,8 +25,8 @@ also supply `--human-dir DIR`. Keep that directory for rescoring.
   the metric is unavailable.
 - **By speaker** or **By voice** groups clips by first appearance in the
   manifest. Look for a drop in accuracy or slower final text for a particular
-  voice. Only live native runs show per-group latency. Speaker handles,
-  voice IDs and generated suite names stay off the page.
+  voice. Native runs show app waits. Model races use the timing definitions
+  below. Speaker handles, voice IDs and generated suite names stay off the page.
 - **Head-to-head tables** compare each later app with the first app in the
   input. The candidate wins when only its draft matches the target exactly.
   If neither draft matches, the trial is a tie even if one needs fewer edits.
@@ -54,9 +54,38 @@ and any change in critical details.
 ./derby compare results/before.json results/after.json --html results/changes.html
 ```
 
+## Model races
+
+For a `race-models` report, the leaderboard keeps the input order so the
+baseline stays first. Start with **coverage** (successes divided by scheduled
+trials) and **failed** (errors and timeouts divided by attempts). Unattempted
+trials lower coverage. Only successful trials contribute to WER and timing.
+
+- **Script WER** compares normalized words with the script used to synthesize
+  bundled or generated audio. Check the WAVs first. A voice may skip a word
+  or pronounce an identifier differently from the script. Human recordings
+  have no verified script score.
+- **Target WER** compares normalized words with the intended final text.
+  **Exact** counts verbatim target matches per attempt. A recognizer that
+  preserves a spoken self-correction can score well against the script and
+  poorly against the target. Category differences use the target.
+- **Elapsed p50** is the lower median time to complete a trial. Local file
+  measurements include process startup. A LiveKit stream includes connection
+  time and real-time audio delivery. **First text** runs from stream start
+  to the first nonempty transcript. **Finalization** runs from end of input
+  to stream completion. Only streams have those two measurements.
+- **Real-time factor** divides total elapsed time by total audio duration
+  across successful trials. A value of 0.5× means one second of processing
+  per two seconds of audio. Compare speed only within the same input mode.
+  Native dictation app waits have their own clock.
+- **USD/hour** estimates the cost of an hour of audio from the supplied
+  per-minute price. **USD for attempts** counts each attempted clip at its
+  full duration, including failed attempts and repeats. A missing rate
+  shows a dash. An explicit zero rate shows $0. Provider billing can differ.
+
 ## Before sharing
 
-The page includes app names, versions, known processing modes, suite and
+The page includes app or model names, versions, known processing modes, suite and
 scorer identifiers, the manifest digest, and individual trial metrics.
 Bundled suites use public clip and category labels. For human suites, clip
 numbers follow manifest order and group numbers follow the order in which
@@ -65,6 +94,7 @@ the development or holdout label, and synthetic noise settings when used.
 Personal scenario IDs and reference text stay out of the page.
 
 Audio, transcripts, references, commands, platform strings, failure messages
-and settings are omitted. Inspect the app labels, versions and results before
-sharing. A manifest digest can link reports from the same corpus. Keep raw
-reports private and follow any applicable [dataset terms](HUMAN.md).
+and private settings are omitted. Model cost estimates reveal the supplied rates.
+Inspect the labels, versions and results before sharing. A manifest digest
+can link reports from the same corpus. Keep raw reports private and follow
+any applicable [dataset terms](HUMAN.md).
