@@ -88,3 +88,27 @@ jobs:
                   assert [t['repeat'] for t in app['trials']] == [1] * size + [2] * size
                   assert app['summary']['successes'] == size * 2
           PY
+      - name: Rehearse a race, export a report and compare two runs
+        run: |
+          printf '%s\n' '{"network":"private-test-condition","apps":{"app-a":{"cleanup":"off"}}}' > results/settings.json
+          ./derby race --simulate --settings results/settings.json -o results/race.json
+          ./derby race --simulate --suite developer-v1 --repeats 2 -o results/race-dev.json
+          ./derby validate results/race.json
+          ./derby report results/race.json --html results/race.html
+          ./derby report results/race-dev.json --json > results/race-scores.json
+          ./derby compare results/dev.json results/race-dev.json --baseline-app 'App A' --candidate-app 'App A' --json > results/diff.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw = json.loads(Path('results/race.json').read_bytes())
+          assert raw['race'] and raw['runner'] == 'derby-mac-4' and raw['repeats'] == 1
+          assert raw['provenance']['network'] == 'private-test-condition'
+          assert len(raw['provenance']['runner_sha256']) == 64
+          page = Path('results/race.html').read_text()
+          assert 'App A' in page and 'private-test-condition' not in page and 'simulated plain' not in page
+          scores = json.loads(Path('results/race-scores.json').read_bytes())
+          pair, = scores['head_to_head']
+          assert scores['race'] and pair['scripted'] and len(pair['trials']) == 32
+          diff = json.loads(Path('results/diff.json').read_bytes())
+          assert diff['complete'] and diff['scripted'] and 'paired' not in diff
+          PY

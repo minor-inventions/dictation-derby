@@ -12,6 +12,10 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private let clips: [Clip]
   private let routeID: AudioDeviceID
   private let warmup: Clip?
+  private let race: Bool
+  private var checkpoint: RaceCheckpoint?
+  private var pauseRequested = false
+  private var awaitingOperator = false
   private(set) var session: Session
   private var current: (app: Adapter, clip: Clip)? {
     switch session.step {
@@ -36,16 +40,18 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private var observation: Observation?
   private var timer: Timer?
   private var deadline: Double = 0
-  private enum Phase { case ready, starting, playing, waiting, finished }
+  private enum Phase { case ready, starting, playing, waiting, settling, finished }
   private var phase = Phase.ready
 
   init(
-    apps: [Adapter], clips: [Clip], warmup: Clip?, routeID: AudioDeviceID, repeats: Int?
+    apps: [Adapter], clips: [Clip], warmup: Clip?, routeID: AudioDeviceID, repeats: Int?,
+    race: Bool
   ) {
     self.apps = apps
     self.clips = clips
     self.routeID = routeID
     self.warmup = warmup
+    self.race = race
     session = Session(
       apps: apps.count, clips: clips.count, calibrate: warmup != nil, repeats: repeats)
     super.init()
@@ -65,7 +71,7 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
     menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
     NSApp.mainMenu = menu
-    window.title = "Dictation Derby"
+    window.title = race ? "Dictation Derby • Supervised race" : "Dictation Derby"
     window.isReleasedWhenClosed = false
     window.delegate = self
     title.font = .systemFont(ofSize: 21, weight: .semibold)
@@ -86,10 +92,22 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     button.target = self
     button.action = #selector(begin)
     button.frame = NSRect(x: 400, y: 23, width: 186, height: 40)
-    cancel.title = "End run"
+    cancel.title = race ? "End race (Esc)" : "End run"
     cancel.target = self
     cancel.action = #selector(abortRun)
     cancel.frame = NSRect(x: 24, y: 23, width: 120, height: 40)
+    var escapeMonitor: Any?
+    if race {
+      button.refusesFirstResponder = true
+      cancel.refusesFirstResponder = true
+      // Also catch Escape while the shortcut's modifier flags are active.
+      escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        guard event.keyCode == 53 else { return event }
+        self?.abortRun()
+        return nil
+      }
+    }
+    defer { if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) } }
     for view in [title, status, field, button, cancel] { window.contentView?.addSubview(view) }
     ready()
     window.center()
@@ -116,14 +134,29 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       let round = session.repeats.map { "Round \(session.round)/\($0)  ·  " } ?? ""
       title.stringValue =
         "\(apps[app].name)  /  \(round)Clip \(clip + 1)  ·  \(session.remaining) left"
-      status.stringValue = "Check loopback and shortcut. Keep this window focused during playback."
-      button.title = "Run this clip"
+      if race {
+        status.stringValue = "Watch every start and stop. Holds advance automatically. Esc ends the race."
+        button.title = "Start race"
+      } else {
+        status.stringValue = "Check loopback and shortcut. Keep this window focused during playback."
+        button.title = "Run this clip"
+      }
     case .finished: stopSession()
     }
   }
 
   @objc private func begin() {
-    guard phase == .ready else { return }
+    guard phase == .ready else {
+      guard race, session.calibrated, phase != .finished else { return }
+      if awaitingOperator {
+        settle(confirmed: true)
+      } else {
+        pauseRequested = true
+        button.title = "Pause requested"
+        button.isEnabled = false
+      }
+      return
+    }
     if case .confirm = session.step {
       field.string = ""
       session.confirm()
@@ -143,7 +176,13 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       field.isEditable = true
       guard window.makeFirstResponder(field), focused else { return fail("Editor lost focus") }
       let keys = try Shortcut(item.app)
-      button.isEnabled = false
+      if race && session.calibrated {
+        let toggle = item.app.gesture == "toggle"
+        button.title = toggle ? "Wait for stop check" : "Pause after clip"
+        button.isEnabled = !toggle && session.remaining > 1
+      } else {
+        button.isEnabled = false
+      }
       observation = Observation(id: item.clip.id)
       shortcut = keys
       phase = .starting
@@ -159,13 +198,19 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private var focused: Bool { window.isKeyWindow && window.firstResponder === field }
 
   func textDidChange(_ notification: Notification) {
+    if race && (phase == .settling || phase == .starting) {
+      return fail("Unexpected text outside the scoring window")
+    }
     observation?.change(field.string, at: now)
   }
 
   @objc private func tick() {
     guard focused else { return fail("Editor lost focus") }
     guard (try? route()) == routeID else { return fail("Audio route changed") }
+    if race && !CGPreflightPostEventAccess() { return fail("Shortcut access lost") }
     switch phase {
+    case .starting where race && !field.string.isEmpty:
+      fail("Unexpected text before playback")
     case .starting where now >= deadline:
       phase = .playing
       status.stringValue = "Playing clip…"
@@ -176,8 +221,42 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       fail("Playback timeout")
     case .waiting:
       observation?.change(field.string, at: now)
-      if let trial = observation?.result(at: now) { finish(trial) }
+      guard let trial = observation?.result(at: now) else { return }
+      guard race, trial.status == "ok" else { return finish(trial) }
+      // Calibration already has an explicit operator check for every gesture.
+      let toggle = session.calibrated && current?.app.gesture == "toggle"
+      checkpoint = RaceCheckpoint(trial, at: now, toggle: toggle)
+      phase = .settling
+      status.stringValue = "Checking for late changes… Watch the app and verify it stopped."
+    case .settling:
+      settle()
     default: break
+    }
+  }
+
+  private func settle(confirmed: Bool = false) {
+    guard phase == .settling, let checkpoint else { return }
+    // A button event can arrive between timer checks.
+    if confirmed && (!focused || (try? route()) != routeID || !CGPreflightPostEventAccess()) {
+      return fail("Editor, route or shortcut access changed")
+    }
+    let decision = checkpoint.check(
+      at: now, text: field.string, paused: pauseRequested, confirmed: confirmed)
+    switch decision {
+    case .waiting: break
+    case .paused, .confirmStop:
+      guard !awaitingOperator else { return }
+      awaitingOperator = true
+      button.isEnabled = true
+      if case .confirmStop = decision {
+        status.stringValue = "Did the toggle app stop? End the race if unsure."
+        button.title = "Stopped — continue"
+      } else {
+        status.stringValue = "Paused. Check the app is idle. Keep the editor focused."
+        button.title = "Resume race"
+      }
+    case .finish(let trial):
+      finish(trial)
     }
   }
 
@@ -203,7 +282,11 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   }
 
   private func finish(_ trial: Trial) {
+    let advance = race && session.calibrated && trial.status == "ok"
     phase = .finished
+    checkpoint = nil
+    pauseRequested = false
+    awaitingOperator = false
     timer?.invalidate()
     timer = nil
     player?.stop()
@@ -215,6 +298,7 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       fputs("Derby: " + (trial.reason ?? "No stable text. Check the app input and shortcut.") + "\n", stderr)
     }
     ready()
+    if advance, case .measure = session.step { begin() }
   }
 
   private func stopSession() {
@@ -233,7 +317,11 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     return .terminateCancel
   }
 
-  @objc private func abortRun() { fail("Operator cancelled") }
+  @objc private func abortRun() {
+    // Cancelling before Start race should leave every scored trial unattempted.
+    if race && session.calibrated && phase == .ready { return stopSession() }
+    fail("Operator cancelled")
+  }
   func windowWillClose(_ notification: Notification) { abortRun() }
   func windowDidResignKey(_ notification: Notification) {
     if phase != .ready && phase != .finished { fail("Window lost focus") }

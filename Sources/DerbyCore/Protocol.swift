@@ -130,13 +130,15 @@ public struct Report: Encodable {
   public let `protocol`, manifest, runner: String
   public let repeats: Int?
   public let warmup: String?
+  public let race: Bool?
   public init(
     apps: [Adapter], trials: [[Trial]], simulation: Bool, calibrated: Bool = false,
-    suite: Suite? = nil
+    suite: Suite? = nil, race: Bool = false
   ) {
     self.protocol = suite?.protocol ?? "v1"
     manifest = suite?.manifest ?? DerbyCore.manifest
-    runner = suite == nil ? "derby-mac-2" : "derby-mac-3"
+    self.race = race ? true : nil
+    runner = race ? "derby-mac-4" : (suite == nil ? "derby-mac-2" : "derby-mac-3")
     repeats = suite?.repeats
     warmup = calibrated ? "detail-v1/" + calibrationID : nil
     reports = zip(apps, trials).map { Entry(app: $0, trials: $1) }

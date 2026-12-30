@@ -9,9 +9,11 @@ import subprocess
 import sys
 import tempfile
 
+import comparison
 import details
 import diagnostics
 import presets
+import provenance
 import reports
 import study
 import suite
@@ -39,16 +41,19 @@ def native(binary, mode, apps=None):
         args.append('-')
         payload = json.dumps(apps, allow_nan=False).encode()
     # Keep the native window in control of releasing any active shortcut.
-    live = mode in ('--calibrate', '--guided-live', '--guided-suite')
+    live = mode in ('--calibrate', '--guided-live', '--guided-suite', '--race-suite')
     with subprocess.Popen(args, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           start_new_session=live) as proc:
-        try:
-            output, _ = proc.communicate(payload)
-        except KeyboardInterrupt:
-            if not live:
-                raise
-            print('Use End run in the Derby window to release the shortcut.', file=sys.stderr)
-            output, _ = proc.communicate()
+        while True:
+            try:
+                output, _ = proc.communicate(payload)
+                break
+            except KeyboardInterrupt:
+                if not live:
+                    raise
+                # Never let a repeat interrupt strand the runner with a held key.
+                payload = None
+                print('End the session in the Derby window to release the shortcut.', file=sys.stderr)
     if proc.returncode not in (0, 1) or (proc.returncode and not live):
         raise ValueError('Native check failed. Verify the configuration and run ./derby doctor.')
     return proc.returncode, output
@@ -58,6 +63,10 @@ def load_apps(path, selection):
     if not path.is_file():
         raise ValueError(f'No configuration at {path}. Run ./derby setup first.')
     return presets.select(reports.loads(path.read_bytes()), selection)
+
+
+def count(n, noun):
+    return f'{n} {noun}' + ('' if n == 1 else 's')
 
 
 def describe(apps):
@@ -123,7 +132,7 @@ def setup(binary, args):
     return 0
 
 
-def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None):
+def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, html=None):
     data = reports.loads(raw)
     scorer = details if isinstance(data, dict) and data.get('protocol') == 'detail-v1' else diagnostics
     if suite.extended(data) or (isinstance(data, dict) and 'judgment_seed' in data):
@@ -132,7 +141,16 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None):
         raise ValueError('--human-dir only applies to human-v1.')
     else:
         scores = scorer.diagnose(raw, version)
-    if as_json:
+    if data.get('race') is True:
+        scores['race'] = True
+    pairs = []
+    if len(scores['reports']) > 1:
+        pairs = comparison.within(raw, human_dir, version, scores=scores)
+        scores['head_to_head'] = pairs
+    if html is not None:
+        import race_html
+        race_html.save(html, race_html.render(scores, pairs))
+    elif as_json:
         print(json.dumps(scores, indent=2, allow_nan=False))
     else:
         mode = scores['mode']
@@ -140,7 +158,7 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None):
         if mode in ('fixture-launch', 'native-simulation'):
             print('Scripted checks only. No product measurements.')
         if 'repeats' in scores:
-            print(f"{scores['repeats']} round(s) · manifest {scores['manifest'][:12]}")
+            print(f"{count(scores['repeats'], 'round')} · manifest {scores['manifest'][:12]}")
         if 'warmup' in scores:
             print('One unscored calibration per app.')
         if not scores['complete']:
@@ -176,17 +194,11 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None):
                 times = sorted(row[field] for row in entry['trials'] if field in row)
                 if times:
                     print(f'  {title} p50  {times[(len(times)-1)//2]:.1f} ms')
-        for pair in scores.get('paired', []):
-            print(f"\n{pair['candidate']!r} minus {pair['baseline']!r} · "
-                  f"{pair['units']} {scores['bootstrap']['unit']} groups")
-            for name, metric in pair['metrics'].items():
-                bounds = metric['ci95']
-                interval = 'too few groups' if bounds is None else f'95% CI [{bounds[0]:+.1f}, {bounds[1]:+.1f}]'
-                note = ' · inconclusive' if metric['inconclusive'] else ''
-                label = {'exact_pp': 'Exact (percentage points)', 'wait_ms': 'Mean wait (ms)',
-                         'sendable_pp': 'Sendable (percentage points)',
-                         'wait_and_edit_minutes_per_100': 'Wait and edit (min/100)'}[name]
-                print(f"  {label}  {metric['delta']:+.1f}  {interval}{note}")
+        for index, pair in enumerate(pairs):
+            if not pair['scripted']:
+                estimates = scores['paired'][index] if 'paired' in scores else None
+                print()
+                print(comparison.render(pair, estimates))
     return 0 if scores['complete'] else 1
 
 
@@ -197,22 +209,28 @@ def report(args):
         if path is None:
             raise ValueError('No saved Derby runs. Pass a raw report path or run ./derby demo.')
     print(f'Report: {path}', file=sys.stderr)
-    return summarize(path.read_bytes(), args.json, args.scorer, args.human_dir)
+    return summarize(path.read_bytes(), args.json, args.scorer, args.human_dir, args.html)
 
 
 def run(args):
     human_dir = getattr(args, 'human_dir', None)
     corpus = None
-    if args.command == 'run':
+    race = args.command == 'race'
+    if race and args.ids:
+        if args.apps is not None:
+            raise ValueError('Choose positional IDs or --apps, not both.')
+        args.apps = ','.join(args.ids)
+    if race or args.command == 'run':
         if args.suite == 'human-v1' and not args.simulate and not args.allow_human_audio:
             raise ValueError('Live apps may transmit recordings. Confirm permission for every app '
                              'and provider before adding --allow-human-audio.')
         if args.suite != 'human-v1' and (human_dir or args.allow_human_audio):
             raise ValueError('Human audio options require --suite human-v1.')
-        if args.suite != 'v1' or args.repeats > 1:
+        if race or args.suite != 'v1' or args.repeats > 1:
             corpus = suite.load(args.suite, human_dir)
     demo = args.command == 'demo'
     calibration = args.command == 'calibrate'
+    record = None
     if demo:
         mode = 'demo'
     else:
@@ -220,6 +238,8 @@ def run(args):
         mode = '--simulate' if simulate else '--calibrate' if calibration else '--guided-live'
         default = EXAMPLE if simulate and args.apps is None else CONFIG
         apps = load_apps(args.config or default, args.apps)
+        settings_path = getattr(args, 'settings', None)
+        labels = provenance.settings(settings_path, apps)
         binary = build()
         if not simulate:
             native(binary, '--check', apps)
@@ -233,10 +253,18 @@ def run(args):
                 print('Calibration confirmed. No text or timing was saved.')
             return status
 
+        if race or settings_path is not None:
+            record = provenance.capture(binary, labels)
     if corpus:
-        mode = '--simulate-suite' if simulate else '--guided-suite'
-        print(f'{corpus.protocol} · {len(corpus.rows)} clips × {args.repeats} rounds × {len(apps)} apps',
-              flush=True)
+        if race:
+            mode = '--simulate-race' if simulate else '--race-suite'
+            if not simulate:
+                print('Supervise the entire race. Press Escape to stop. Confirm toggle apps have '
+                      'stopped before advancing.', flush=True)
+        else:
+            mode = '--simulate-suite' if simulate else '--guided-suite'
+        print(f"{corpus.protocol} · {count(len(corpus.rows), 'clip')} × "
+              f"{count(args.repeats, 'round')} × {count(len(apps), 'app')}", flush=True)
         apps = dict(apps=apps, protocol=corpus.protocol, directory=str(corpus.directory),
                     manifest=corpus.manifest, repeats=args.repeats,
                     allowHumanAudio=args.allow_human_audio and not simulate)
@@ -253,6 +281,8 @@ def run(args):
                 status, raw = native(binary, mode, apps)
             if not raw:
                 return status or 2
+            if record is not None:
+                raw = provenance.attach(raw, record)
             out.write(raw)
         finally:
             if not out.tell():
@@ -266,28 +296,32 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     tools = {'import-human': 'prepare a private human-v1 suite from local files',
              'validate': 'check a raw report', 'review': 'time edits or judge sendability blind',
-             'compare': 'compare two offline detail-v1 inputs'}
+             'compare': 'compare a baseline and candidate from two saved runs'}
     if argv and argv[0] in tools:
         script = 'human' if argv[0] == 'import-human' else argv[0]
         return subprocess.call([sys.executable, str(ROOT / (script + '.py')), *argv[1:]])
     parser = argparse.ArgumentParser(prog='derby', description=__doc__)
-    parser.add_argument('--version', action='version', version='Dictation Derby 0.4')
+    parser.add_argument('--version', action='version', version=f'Dictation Derby {provenance.VERSION}')
     commands = parser.add_subparsers(dest='command', required=True)
     for name, help_text in [
         ('doctor', 'check the Mac, loopback, access and configured bindings'),
         ('setup', 'create or replace a local app configuration interactively'),
         ('calibrate', 'supervise an unscored warmup in each app'),
+        ('race', 'calibrate then advance automatically under supervision, or simulate'),
         ('run', 'calibrate then run a supervised benchmark, or simulate'),
         ('demo', 'run the portable scripted fixtures'),
     ]:
         cmd = commands.add_parser(name, help=help_text)
         if name != 'demo':
             cmd.add_argument('--config', type=Path, help='native config (default: results/apps.json)')
-        if name in ('setup', 'calibrate', 'run'):
+        if name == 'race':
+            cmd.add_argument('ids', metavar='ID', nargs='*', help='saved app IDs, baseline first')
+        if name in ('setup', 'calibrate', 'run', 'race'):
             cmd.add_argument('--apps', help='comma-separated IDs in the desired order')
-        if name in ('run', 'demo'):
+        if name in ('run', 'race', 'demo'):
             cmd.add_argument('-o', '--output', type=Path, help='new private raw report file')
-        if name == 'run':
+        if name in ('run', 'race'):
+            cmd.add_argument('--settings', type=Path, help='record private model and environment labels from JSON')
             cmd.add_argument('--suite', choices=suite.NAMES, default='v1')
             cmd.add_argument('--repeats', type=int, choices=range(1, suite.MAX_REPEATS + 1), default=1)
             cmd.add_argument('--human-dir', type=Path, help='local human-v1 directory')
@@ -297,7 +331,9 @@ def main(argv=None):
     cmd = commands.add_parser('report', help='summarize a raw report or the latest default run')
     cmd.add_argument('path', nargs='?', type=Path)
     cmd.add_argument('--human-dir', type=Path, help='local human-v1 directory')
-    cmd.add_argument('--json', action='store_true', help='emit diagnostics without transcripts')
+    output = cmd.add_mutually_exclusive_group()
+    output.add_argument('--json', action='store_true', help='emit diagnostics without transcripts')
+    output.add_argument('--html', type=Path, metavar='FILE', help='save a new self-contained HTML report')
     cmd.add_argument('--scorer', choices=diagnostics.VERSIONS, default=diagnostics.VERSION)
     for name, help_text in tools.items():
         commands.add_parser(name, help=help_text)

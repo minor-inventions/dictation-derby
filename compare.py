@@ -1,10 +1,12 @@
-"""Compare two single-adapter detail-v1 reports without emitting their text."""
+"""Rescore and compare two raw Derby runs without exporting their text."""
 import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
 
+import comparison
 import details
+import reports
 import diagnostics as diag
 
 
@@ -52,10 +54,40 @@ if __name__ == '__main__':
     parser.add_argument('baseline', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--scorer', choices=diag.VERSIONS, default=diag.VERSION)
+    parser.add_argument('--baseline-app', help='exact app name in the baseline report')
+    parser.add_argument('--candidate-app', help='exact app name in the candidate report')
+    parser.add_argument('--human-dir', type=Path, help='local human-v1 directory for both runs')
+    output_format = parser.add_mutually_exclusive_group()
+    output_format.add_argument('--json', action='store_true', help='emit structured per-trial comparisons')
+    output_format.add_argument('--html', type=Path, metavar='FILE', help='save a new offline comparison page')
     args = parser.parse_args()
     try:
-        output = compare(args.baseline.read_bytes(), args.candidate.read_bytes(), args.scorer)
+        before = args.baseline.read_bytes()
+        after = args.candidate.read_bytes()
+        # Preserve the original detail-v1 CLI for existing scripts. Explicit
+        # selection or output format opts in to the general comparison format.
+        data = reports.loads(before)
+        legacy = (isinstance(data, dict) and data.get('protocol') == 'detail-v1'
+                  and all(v is None for v in (args.baseline_app, args.candidate_app, args.human_dir))
+                  and not args.json and args.html is None)
+        if legacy:
+            output = compare(before, after, args.scorer)
+        else:
+            output, entries = comparison.selected(before, after, args.baseline_app, args.candidate_app,
+                                                  args.human_dir, args.scorer)
+    except comparison.ComparisonError as exc:
+        parser.error(str(exc))
     except (KeyError, TypeError, ValueError, OSError, OverflowError, AttributeError):
-        parser.error('expected two readable raw detail-v1 offline reports, one adapter each')
-    print(json.dumps(output, indent=2, sort_keys=True))
+        parser.error('Expected two readable raw reports and their unchanged local corpora. '
+                     'Check each input with ./derby validate.')
+    if args.html is not None:
+        import race_html
+        try:
+            race_html.save(args.html, race_html.comparison_page(output, entries))
+        except OSError as exc:
+            parser.error(f'Cannot write HTML report ({exc}). Choose a new writable path.')
+    elif args.json or legacy:
+        print(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))
+    else:
+        print(comparison.render(output))
     raise SystemExit(0 if output['complete'] else 1)
