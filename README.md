@@ -2,11 +2,12 @@
 
 **The finish line is text you can send.**
 
-Dictation Derby compares speech recognition models on identical recordings
-and Mac dictation apps in the same editor. Measure how long you wait,
-how often the text needs no changes and how much time you spend fixing it.
+Dictation Derby compares speech recognition models and cleanup prompts on
+identical recordings, plus Mac dictation apps in the same editor. Measure
+how long you wait, how often the text needs no changes and how much time
+you spend fixing it.
 
-## Quick start · Derby 0.8
+## Quick start · Derby 0.9
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -19,6 +20,23 @@ From the checkout, run `./derby --help` for the full command list. Python
 Open the new HTML file locally. The demo uses scripted answers to check
 Derby. HTML and raw reports never replace existing files. Pick fresh names
 each time.
+
+## Measure what cleanup changes
+
+[Replay a saved recognition race](PIPELINES.md) to compare editing prompts
+without transcribing the audio again. See which edits fix a draft, which
+lose a critical detail and how much latency each adds. Try the built-in
+rules on a [local run](LOCAL_MODELS.md#preview-and-run), or connect
+[local and LiveKit models](CLEANUP_ADAPTERS.md).
+
+```sh
+./derby race-cleanup --input results/local-run.json --provider builtin \
+  --prompts conservative,balanced,aggressive -o results/replay.json
+./derby report results/replay.json --html results/replay.html
+```
+
+Starting with audio? Use [a full pipeline race](PIPELINES.md#start-with-audio)
+to save both the raw recognition results and the cleanup comparison.
 
 ## Race recognition models
 

@@ -232,11 +232,11 @@ def checked(report, human_dir=None, review=False):
         repeats = report.get('repeats')
         if type(repeats) is not int or not 1 <= repeats <= MAX_REPEATS:
             raise ValueError('Expected repeats from 1 through 10.')
-        if report.get('mode') not in ('native-key-event', 'native-simulation', 'offline-text', 'model-race'):
-            raise ValueError('Expected a native, simulated, offline or model race report.')
+        if report.get('mode') not in ('native-key-event', 'native-simulation', 'offline-text', 'model-race', 'pipeline-race'):
+            raise ValueError('Expected a native, simulated, offline, model or pipeline race report.')
     reports.validate(report, corpus.protocol, corpus.manifest, corpus.targets,
                      review=review, repeats=repeats)
-    if report['mode'] == 'model-race':
+    if report['mode'] in ('model-race', 'pipeline-race'):
         corpus = with_durations(corpus)
     if extended(report) and 'review_seed' in report:
         if report['mode'] != 'native-key-event' or type(report['review_seed']) is not int:
@@ -247,7 +247,7 @@ def checked(report, human_dir=None, review=False):
                     or not 0 <= t['edit_ms'] < 1e15 for t in entry['trials']):
                 raise ValueError('Expected an editing time for every trial.')
     if 'judgment_seed' in report:
-        if (report['mode'] not in ('native-key-event', 'offline-text', 'model-race')
+        if (report['mode'] not in ('native-key-event', 'offline-text', 'model-race', 'pipeline-race')
                 or type(report['judgment_seed']) is not int):
             raise ValueError('Invalid blind review metadata.')
         for entry in report['reports']:

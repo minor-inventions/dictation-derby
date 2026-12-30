@@ -71,7 +71,7 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
     for index in range(repeats):
         observed = entry['trials'][index * size:(index + 1) * size]
         scored = diag.score_app(dict(app=entry['app'], trials=observed), targets,
-                                'offline-text' if mode == 'model-race' else mode,
+                                'offline-text' if mode in ('model-race', 'pipeline-race') else mode,
                                 v1_slots=corpus.protocol == 'v1')
         summary = scored['summary']
         rounds.append(dict(repeat=index + 1, successes=summary['successes'], exact=summary['exact']))
@@ -192,6 +192,8 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     files = ['bench.py', 'reports.py', 'suite.py', 'diagnostics.py', 'study.py']
     if mode == 'model-race':
         files.extend(['model_contract.py', 'model_scores.py'])
+    if mode == 'pipeline-race':
+        files.extend(['model_contract.py', 'pipeline_contract.py', 'cleanup_prompts.py', 'pipeline_scores.py'])
     if corpus.protocol == 'developer-v1':
         files.append('critical.py')
     if corpus.protocol == 'human-v1':
@@ -209,11 +211,14 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     if mode == 'model-race':
         import model_scores
         model_scores.enrich(result, data, corpus)
+    if mode == 'pipeline-race':
+        import pipeline_scores
+        pipeline_scores.enrich(result, data, corpus)
     if corpus.context:
         result['speech'] = corpus.context
     if mode == 'native-key-event' and data.get('warmup') == 'detail-v1/en-us-invite-0':
         result['warmup'] = data['warmup']
-    if complete and mode != 'native-simulation' and len(apps) > 1:
+    if complete and mode not in ('native-simulation', 'pipeline-race') and len(apps) > 1:
         result['bootstrap'] = dict(unit=group_unit(corpus.protocol, corpus.context),
                                    seed=SEED, draws=DRAWS)
         result['paired'] = [paired(apps[0], a, corpus, repeats, judged) for a in apps[1:]]

@@ -35,6 +35,8 @@ class _Run:
         elif scores is None:
             self.corpus = suite.checked(data, human_dir)
             self.speech = self.corpus.context
+            if data['mode'] == 'pipeline-race':
+                self.scores = scores = study.diagnose(raw, human_dir, version)
             if (suite.extended(data) or 'judgment_seed' in data) and version != diagnostics.VERSION:
                 raise ComparisonError('Study reports require diagnostics-v2.')
         # Only the in-process report renderer passes freshly computed scores.
@@ -80,6 +82,8 @@ def _info(run, entry):
                 successes=summary['successes'], planned=summary['planned'], exact=summary['exact'])
     if 'model' in summary:
         info['model'] = summary['model']
+    if 'pipeline' in summary:
+        info['pipeline'] = summary['pipeline']
     return info
 
 
@@ -95,6 +99,21 @@ def _conditions(left, right, a, b):
             warnings.append('File and streamed audio have different clocks. Compare accuracy only.')
         if left['model_race']['timeout_seconds'] != right['model_race']['timeout_seconds']:
             warnings.append('Model trial timeouts differ.')
+
+    if left['mode'] == 'pipeline-race':
+        x, y = left['pipeline_race'], right['pipeline_race']
+        if any(x[k] != y[k] for k in ('kind', 'stt_provider', 'cleanup_provider')):
+            warnings.append('Pipeline run types or providers differ. Check stage timings.')
+        if any(x[k] != y[k] for k in ('stt_timeout_seconds', 'timeout_seconds')):
+            warnings.append('Pipeline timeouts differ.')
+
+        def prompt(data, app):
+            return next(e['pipeline'] for e in data['reports'] if e['app']['name'] == app['name'])
+        first, second = prompt(left, a), prompt(right, b)
+        if x['baselines'][first['source']] != y['baselines'][second['source']]:
+            warnings.append('Recognition observations differ. Changes can reflect either stage.')
+        if first['prompt'] == second['prompt'] and first['prompt_sha256'] != second['prompt_sha256']:
+            warnings.append('The same prompt label has different instructions.')
 
     def binding(data, app):
         selected = next(e['app'] for e in data['reports'] if e['app']['name'] == app['name'])
@@ -193,6 +212,14 @@ def _pair(left, right, base, candidate):
         before, after = (entry['summary']['wer_on_success'] for entry in (base, candidate))
         if before is not None and after is not None:
             deltas['wer_pp'] = 100 * (after - before)
+        if data['mode'] == 'pipeline-race':
+            first, second = (entry['summary']['pipeline'] for entry in (base, candidate))
+            for key in ('total_ms_p50', 'estimated_cost_usd'):
+                if first[key] is not None and second[key] is not None:
+                    deltas[key] = second[key] - first[key]
+            if all('judgments' in entry['summary'] for entry in (base, candidate)):
+                a, b = (entry['summary']['judgments']['sendable'] for entry in (base, candidate))
+                deltas['sendable_pp'] = 100 * (b - a) / len(trials)
         if native:
             for field in ('wait_ms', 'first_ms'):
                 deltas['mean_' + field] = sum(t['candidate'][field] - t['baseline'][field]
@@ -228,6 +255,10 @@ def selected(before, after, baseline_app, candidate_app, human_dir, version, noi
     candidate = right.select(candidate_app, 'candidate')
     result = _pair(left, right, base, candidate)
     if noise_dir is not None:
+        if left.data['mode'] == 'pipeline-race':
+            a, b = (e['summary']['pipeline'] for e in (base, candidate))
+            if any(a[k] != b[k] for k in ('prompt_sha256', 'stt_provider', 'cleanup_provider')):
+                raise ComparisonError('Noise comparisons require identical pipeline settings.')
         if base['app'] != candidate['app']:
             raise ComparisonError('A noise comparison requires the same app, version and processing mode.')
         try:
@@ -236,22 +267,31 @@ def selected(before, after, baseline_app, candidate_app, human_dir, version, noi
             raise ComparisonError('Expected the clean source and its exact noise variant.') from exc
         result['noise_test'] = dict(condition=spec, candidate_manifest=right.corpus.manifest)
     if result['complete'] and not result['scripted'] and left.protocol != 'detail-v1':
-        # Resample the same clips/speakers, never individual repeats. Only
-        # compare exact text and native waits, independent of review metadata.
-        def sample(side):
+        # Resample the same clips/speakers, never individual repeats.
+        judged = result['mode'] == 'pipeline-race' and 'sendable_pp' in result['deltas']
+
+        def sample(side, entry):
             rows = [dict(exact=t[side]['exact']) for t in result['trials']]
+            if judged:
+                for row, trial in zip(rows, entry['trials']):
+                    row['judgment'] = trial['judgment']
             if result['mode'] == 'native-key-event':
                 for row, trial in zip(rows, result['trials']):
                     row['wait_ms'] = trial[side]['wait_ms']
             return dict(app=result[side], trials=rows)
-        result['paired'] = study.paired(sample('baseline'), sample('candidate'),
-                                        left.corpus, left.repeats, False)
+        result['paired'] = study.paired(sample('baseline', base), sample('candidate', candidate),
+                                        left.corpus, left.repeats, judged)
     return result, [base, candidate]
 
 
 def within(raw, human_dir=None, version=diagnostics.VERSION, *, scores=None):
-    """Pair every later app with the first. The CLI may reuse trusted local scores."""
+    """Pair each candidate with its baseline. The CLI may reuse trusted local scores."""
     run = _Run(raw, human_dir, version, scores)
+    if run.data['mode'] == 'pipeline-race':
+        entries = run.data['reports']
+        sources = {e['app']['name']: run.score(i) for i, e in enumerate(entries) if e['pipeline']['model'] is None}
+        return [_pair(run, run, sources[e['pipeline']['source']], run.score(i))
+                for i, e in enumerate(entries) if e['pipeline']['model'] is not None]
     baseline = run.score(0)
     return [_pair(run, run, baseline, run.score(i)) for i in range(1, len(run.data['reports']))]
 
@@ -323,6 +363,10 @@ def render(pair, estimates=None):
             if metric['inconclusive']:
                 line += ' · inconclusive'
         lines.append(line)
+    if 'total_ms_p50' in pair['deltas']:
+        lines.append(f"  Total p50 {pair['deltas']['total_ms_p50']:+.1f} ms")
+    if 'estimated_cost_usd' in pair['deltas']:
+        lines.append(f"  Estimated cost {pair['deltas']['estimated_cost_usd']:+.6f} USD")
     changes = [t for t in pair['trials'] if t['outcome'] != 'tie' or t['critical']]
     for t in changes[:8]:
         detail = ' · ' + t['critical'] if t['critical'] else ''

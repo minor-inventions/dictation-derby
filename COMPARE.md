@@ -1,8 +1,18 @@
-# Compare apps and builds · Derby 0.8
+# Compare apps and builds · Derby 0.9
 
 Use two raw Derby reports to find changes between builds. Use one report
 to compare apps tested in the same session. Both paths rescore the original
 observations locally. They never run adapter commands.
+
+## Compare cleanup prompts and pipelines
+
+Use [pipeline comparisons](PIPELINES.md#decide-what-improved) to compare
+a raw recognizer with its cleanup or two edited versions directly. In
+a multi-source race Derby pairs each candidate with its own raw draft.
+For a prompt experiment, use the same saved recognition input throughout.
+A warning about changed observations means recognition may contribute to
+the difference. Select the raw entry inside the pipeline report to compare
+against unedited recognition.
 
 ## Compare recognition models
 

@@ -25,10 +25,12 @@ also supply `--human-dir DIR`. Keep that directory for rescoring.
   the metric is unavailable.
 - **By speaker** or **By voice** groups clips by first appearance in the
   manifest. Look for a drop in accuracy or slower final text for a particular
-  voice. Native runs show app waits. Model races use the timing definitions
-  below. Speaker handles, voice IDs and generated suite names stay off the page.
+  voice. Native runs show app waits. Model and pipeline races use the timing
+  definitions below. Speaker handles, voice IDs and generated suite names
+  stay off the page.
 - **Head-to-head tables** compare each later app with the first app in the
-  input. The candidate wins when only its draft matches the target exactly.
+  input. Pipeline races compare each variant with its own raw recognizer.
+  The candidate wins when only its draft matches the target exactly.
   If neither draft matches, the trial is a tie even if one needs fewer edits.
   Critical details are scored separately. A candidate can preserve a flag
   and still lose on punctuation.
@@ -83,18 +85,52 @@ trials lower coverage. Only successful trials contribute to WER and timing.
   full duration, including failed attempts and repeats. A missing rate
   shows a dash. An explicit zero rate shows $0. Provider billing can differ.
 
+## Pipeline races
+
+The **Pipeline leaderboard** shows scores for raw speech-to-text (STT)
+and for each cleanup model and prompt. Check coverage first.
+A variant can have a lower word error rate because it failed on hard clips.
+
+**What cleanup changed** pairs each successful cleanup with the raw draft
+it received, even when you select two cleaned variants from different runs.
+The head-to-head table farther down compares the entries you selected.
+
+- **Exact gains** count drafts that became exact. **Exact losses** count
+  formerly exact drafts that cleanup changed. The self-correction column
+  shows these counts for correction clips only.
+- **WER improvement** subtracts cleaned WER from raw WER on those same pairs.
+  A positive number means fewer word errors. The head-to-head word error
+  difference uses the opposite order, candidate minus baseline.
+- **Critical details** show whether cleanup preserved, recovered or lost a
+  checked detail. Ambiguous checks need human review.
+- **Review flags** count drafts containing a normalized word absent from
+  both the raw transcript and the target. A paraphrase can trigger a flag.
+  Check the marked round and clip against the private report before drawing
+  conclusions. The HTML omits the words themselves.
+
+**Total p50** is the lower median of the per-trial sums of STT and cleanup
+time on successful trials. The stage medians can come from different clips.
+Replay uses the source run’s STT measurements and estimates its cost again
+for comparison. Only cleanup runs again.
+
+Each cost estimate combines full attempted audio and reported cleanup token
+usage at the supplied rates. A missing rate or missing billable token count
+produces a dash (—) for the affected estimate. An explicit zero rate shows $0.
+**USD/hour** scales the estimate to one hour of attempted audio. Variants
+reuse STT, so adding the rows would count recognition more than once.
+
 ## Before sharing
 
-The page includes app or model names, versions, known processing modes, suite and
-scorer identifiers, the manifest digest, and individual trial metrics.
+The page includes app or model names, versions, prompt labels, known processing
+modes, suite and scorer identifiers, the manifest digest, and individual trial metrics.
 Bundled suites use public clip and category labels. For human suites, clip
 numbers follow manifest order and group numbers follow the order in which
 categories first appear. Speaker and category names stay private. The page shows clip duration,
 the development or holdout label, and synthetic noise settings when used.
 Personal scenario IDs and reference text stay out of the page.
 
-Audio, transcripts, references, commands, platform strings, failure messages
-and private settings are omitted. Model cost estimates reveal the supplied rates.
+Audio, transcripts, references, prompt text, commands, platform strings,
+failure messages and private settings are omitted. Cost estimates can reveal rates.
 Inspect the labels, versions and results before sharing. A manifest digest
 can link reports from the same corpus. Keep raw reports private and follow
 any applicable [dataset terms](HUMAN.md).
