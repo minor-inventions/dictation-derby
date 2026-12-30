@@ -6,6 +6,7 @@ import sys
 
 import comparison
 import model_scores
+import pipeline_report
 import study
 
 # Never embed score objects, raw metadata, or trial text in the document.
@@ -18,6 +19,7 @@ MODES = {
     'native-key-event': 'Mac dictation', 'live-stop-request': 'Live hooks',
     'offline-text': 'Offline text', 'native-simulation': 'Simulation',
     'fixture-launch': 'Scripted demo', 'model-race': 'Model race',
+    'pipeline-race': 'Pipeline race',
 }
 STYLE = """
 *{box-sizing:border-box}
@@ -56,6 +58,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;font
 th,td{padding:.75rem .95rem;border-top:1px solid var(--line);vertical-align:top;min-width:6rem}
 thead th{font-size:.83rem;background:#ecf1ee;border-top:0;vertical-align:bottom}
 th:first-child{text-align:left;min-width:9rem;position:sticky;left:0;max-width:40vw}
+.frame+h3{margin-top:1.25rem}
 tbody th{background:white}tbody tr:hover>*{background:#f1f8f4}
 td small{display:block;font-size:.83rem}tr.total>*{background:#e8f4ee;font-weight:700}
 details{margin-top:1rem}summary{font-weight:650;padding:1rem;cursor:pointer}
@@ -148,6 +151,66 @@ def _models(entries):
             'A dash means unavailable.</p></section>')
 
 
+def _change_count(value, style):
+    return f'<b class="{style}">{value:d}</b>' if value else '0'
+
+
+def _pipelines(entries):
+    quality, changes, details, performance = [], [], [], []
+    for entry in entries:
+        s = entry['summary']
+        p = s['pipeline']
+        name = _label(entry['app']['name'])
+        if p['model'] is None:
+            name += '<br><small>Raw STT</small>'
+        else:
+            changes.append((name, [_label(p['source']), f"{p['paired_successes']:d}",
+                                   _change_count(p['exact_gains'], 'good'),
+                                   _change_count(p['exact_losses'], 'bad'),
+                                   pipeline_report.improvement(p['wer_improvement']),
+                                   f"{p['addition_flags']:d}"]))
+            corrections = (f"Gains {p['self_correction_gains']:d} · losses {p['self_correction_losses']:d}"
+                           f"<small>{_count(p['self_correction_pairs'], 'pair')}</small>"
+                           if p['self_correction_pairs'] else '—')
+            details.append((name, [f"{p['critical_preserved']:d}", f"{p['critical_recovered']:d}",
+                                   _change_count(p['critical_lost'], 'bad'),
+                                   f"{p['critical_review']:d}", corrections]))
+        exact = (f"{_percent(s['exact_per_attempt'])}<small>{s['exact']:d}/{s['attempts']:d}</small>"
+                 if s['attempts'] else 'No attempts')
+        quality.append((name, [f"{s['successes']:d}/{s['planned']:d}<small>{_percent(p['coverage'])}</small>",
+                               exact, _percent(s['wer_on_success']), model_scores.milliseconds(p['total_ms_p50']),
+                               model_scores.amount(p['estimated_cost_usd'])]))
+        times = [model_scores.milliseconds(p[key]) for key in ('stt_ms_p50', 'cleanup_ms_p50', 'total_ms_p50')]
+        costs = [model_scores.amount(p[key]) for key in ('estimated_stt_cost_usd', 'estimated_cleanup_cost_usd',
+                                                         'estimated_cost_usd', 'estimated_usd_per_hour')]
+        performance.append((name + f'<br><small>{pipeline_report.input_label(p)}</small>', [*times, *costs]))
+    output = ['<section><h2>Pipeline leaderboard</h2>'
+              '<p class="note">Coverage counts successes out of scheduled trials. Exact matches use attempts. '
+              'Target word error rate (WER) and timing use successes. A dash means unavailable or inapplicable.</p>',
+              _table('Pipeline accuracy and reliability',
+                     ['Pipeline', 'Coverage', 'Exact', 'Target WER', 'Total p50', 'Est. USD'], quality),
+              '</section>']
+    if changes:
+        output.extend([
+            '<section><h2>What cleanup changed</h2>'
+            '<p class="note">Each cleanup is compared with its own raw STT on successful pairs. '
+            'Gains became exact. Losses were exact before cleanup. Positive WER improvement means fewer '
+            f'word errors, in percentage points (pp). {pipeline_report.ADDITIONS}</p>',
+            _table('Cleanup vs raw STT', ['Pipeline', 'Raw STT', 'Pairs', 'Exact gains', 'Exact losses',
+                                          'WER improvement', 'Review flags'], changes),
+            '<h3>Critical details and self-corrections</h3>'
+            '<p class="note">Detail counts cover only selected checks. Self-corrections show exact gains '
+            'and losses for clips where the speaker corrected themselves.</p>',
+            _table('Preservation of critical details', ['Pipeline', 'Preserved', 'Recovered', 'Lost',
+                                                         'To review', 'Self-corrections'], details), '</section>'])
+    output.extend(['<section><h2>Timing and estimated cost</h2>',
+                   f'<p class="note">{pipeline_report.TIMING} {pipeline_report.COST}</p>',
+                   _table('Pipeline timing and estimated cost',
+                          ['Pipeline', 'STT p50', 'Cleanup p50', 'Total p50', 'STT USD', 'Cleanup USD',
+                           'Total USD', 'USD/hour'], performance), '</section>'])
+    return ''.join(output)
+
+
 def _card(entry):
     app, s = entry['app'], entry['summary']
     meta = []
@@ -219,7 +282,7 @@ def _intervals(scores):
                 interval += '<small>Inconclusive</small>'
             rows.append((_label(pair['candidate']), [name, f'{metric["delta"]:+.2f} {unit}', interval]))
     group = study.group_unit(scores['protocol'], scores.get('speech', {}))
-    subject = 'model' if scores['mode'] == 'model-race' else 'app'
+    subject = {'model-race': 'model', 'pipeline-race': 'pipeline'}.get(scores['mode'], 'app')
     return ('<section><h2>Paired differences</h2>'
             f'<p class="note">Each {subject} minus {_label(scores["paired"][0]["baseline"])}. '
             'Positive percentage points (pp) favor the candidate. Negative times favor the candidate. '
@@ -292,6 +355,18 @@ def _cell(entry, i):
                       'sendable': '<small>Sendable</small>'}[trial['judgment']])
     if 'wait_ms' in trial:
         parts.append(f'<small>{trial["wait_ms"]:.1f} ms</small>')
+    if 'total_ms' in trial:
+        parts.append(f'<small>Total {model_scores.milliseconds(trial["total_ms"])}</small>')
+        if trial.get('exact_change') == 'gain':
+            parts.append('<small class="good">Fixed by cleanup</small>')
+        elif trial.get('exact_change') == 'loss':
+            parts.append('<small class="bad">Lost exact match in cleanup</small>')
+        if trial.get('critical_change') == 'lost':
+            parts.append('<small class="bad">Detail lost in cleanup</small>')
+        elif trial.get('critical_change') == 'recovered':
+            parts.append('<small class="good">Detail recovered in cleanup</small>')
+        if trial.get('addition_flag'):
+            parts.append('<small class="bad">Review possible addition</small>')
     if 'elapsed_ms' in trial:
         parts.append(f'<small>Elapsed {model_scores.milliseconds(trial["elapsed_ms"])}</small>')
         if 'finalize_ms' in trial:
@@ -348,7 +423,8 @@ def render(scores: dict, pairs: list) -> str:
     title = {'generated': 'Generated speech', 'community': 'Community recordings'}.get(track, SUITES[protocol])
     selection = scores.get('selection') is True
     models = mode == 'model-race'
-    subject = 'model' if models else 'app'
+    pipelines = mode == 'pipeline-race'
+    subject = 'pipeline' if pipelines else 'model' if models else 'app'
     count_label = 'Baseline and candidate' if selection else _count(len(entries), subject)
     state = 'Complete' if complete else 'Incomplete'
     pacing = ' · Race' if scores.get('race') is True else ''
@@ -374,24 +450,28 @@ def render(scores: dict, pairs: list) -> str:
         if conditions:
             parts.append('<p class="notice"><b>Test conditions</b><br>' + ' '.join(conditions) + '</p>')
     if not complete:
-        parts.append('<p class="notice error"><b>Incomplete run.</b> Some trials failed or never started. '
-                     'Head-to-head comparisons are withheld.</p>')
-    if models:
-        parts.append(_models(entries))
-        parts.append('<details><summary>More model diagnostics</summary>')
+        warning = ('Cleanup counts cover successful pairs only. Use these for diagnosis.' if pipelines else
+                   'Head-to-head comparisons are withheld.')
+        parts.append(f'<p class="notice error"><b>Incomplete run.</b> Some trials failed or never started. '
+                     f'{warning}</p>')
+    if pipelines or models:
+        parts.append(_pipelines(entries) if pipelines else _models(entries))
+        parts.append(f'<details><summary>More {subject} diagnostics</summary>')
     parts.append('<section><h2>Run summary</h2>'
                  '<p class="note">Exact matches include punctuation and spacing and use all attempts. '
                  'Word error rates and median times use successful trials. A dash means unavailable.</p>'
                  '<div class="cards">')
     parts.extend(_card(entry) for entry in entries)
     parts.append('</div></section>')
-    if models:
+    if pipelines or models:
         parts.append('</details>')
 
     field, unit = ('by_voice', 'Voice') if track == 'generated' else ('by_speaker', 'Speaker')
     rows = []
     fields = {'first_ms_p50': 'First text p50', 'wait_ms_p50': 'Final text p50'}
-    if models:
+    if pipelines:
+        fields = {'total_ms_p50': 'Total p50'}
+    elif models:
         fields = {'elapsed_ms_p50': 'Elapsed p50'}
         if any(e['summary']['model']['provider'] == 'livekit' for e in entries):
             fields.update(first_text_ms_p50='First text p50', finalize_ms_p50='Finalization p50')

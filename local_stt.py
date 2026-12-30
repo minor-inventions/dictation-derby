@@ -15,19 +15,22 @@ AUDIO = '{audio}'
 MAX_STDOUT = 16 * 1024
 
 
-def _check_command(argv):
+def check_command(argv, *, audio=True):
     if (not isinstance(argv, list) or not argv
-            or not all(isinstance(arg, str) and '\0' not in arg for arg in argv)
-            or argv.count(AUDIO) != 1 or any(AUDIO in arg and arg != AUDIO for arg in argv)):
+            or not all(isinstance(arg, str) and '\0' not in arg for arg in argv)):
+        raise ValueError('Each local command needs a nonempty argument array.')
+    if not audio and any(AUDIO in arg for arg in argv):
+        raise ValueError('Cleanup commands receive text on stdin. Remove {audio}.')
+    if audio and (argv.count(AUDIO) != 1 or any(AUDIO in arg and arg != AUDIO for arg in argv)):
         raise ValueError('Each local command needs an argument array with exactly one {audio} argument.')
     for arg in argv:
         arg.encode('utf-8')
     path = Path(argv[0])
     if not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK):
-        raise ValueError('Use an absolute path to an executable local recognizer.')
+        raise ValueError('Use an absolute path to a local executable.')
 
 
-def load(path):
+def load(path, *, audio=True):
     """Only the explicit local configuration is executable. Never call this on reports."""
     try:
         models = reports.loads(human._read(Path(path), 64 * 1024))
@@ -37,7 +40,7 @@ def load(path):
         raise ValueError('Expected a nonempty mapping of local model IDs to commands.')
     try:
         for argv in models.values():
-            _check_command(argv)
+            check_command(argv, audio=audio)
     except (OSError, UnicodeError):
         raise ValueError('Invalid local command. Check the executable path and arguments.') from None
     return models
@@ -65,13 +68,13 @@ def _capture(proc, deadline):
     return raw
 
 
-def _run(argv, folder, timeout):
+def run_command(argv, folder, timeout, *, stdin=subprocess.DEVNULL):
     # Limit incidental access to credentials, configuration and persistent caches.
-    # The recognizer still has the user's permissions and must be trusted.
+    # The command still has the user's permissions and must be trusted.
     env = dict(PATH=os.defpath, HOME=folder, TMPDIR=folder, PYTHONUTF8='1')
     start = time.monotonic()
     with subprocess.Popen(argv, cwd=folder, env=env, start_new_session=True,
-                          stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          stdin=stdin, stderr=subprocess.DEVNULL,
                           stdout=subprocess.PIPE) as proc:
         try:
             raw = _capture(proc, start + timeout)
@@ -101,13 +104,13 @@ def transcribe(argv, wav, *, timeout):
     if not isinstance(wav, bytes) or not wav:
         raise ValueError('Expected WAV bytes.')
     try:
-        _check_command(argv)
+        check_command(argv)
         with tempfile.TemporaryDirectory() as tmp:
             folder = str(Path(tmp).resolve())
             audio = Path(folder) / 'audio.wav'
             human._write(audio, wav)
             command = [str(audio) if arg == AUDIO else arg for arg in argv]
-            return _run(command, folder, timeout)
+            return run_command(command, folder, timeout)
     except (TimeoutError, subprocess.TimeoutExpired):
         raise TimeoutError('Local recognizer timed out.') from None
     except (OSError, UnicodeError, subprocess.SubprocessError):

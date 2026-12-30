@@ -14,8 +14,8 @@ def review(report, edit, seed, *, human_dir=None, sendable=False):
     corpus = suite.checked(report, human_dir, review=not sendable)
     targets = corpus.targets
     if sendable:
-        if report['mode'] not in ('native-key-event', 'offline-text', 'model-race'):
-            raise ValueError('Sendability requires observed native, offline or model text.')
+        if report['mode'] not in ('native-key-event', 'offline-text', 'model-race', 'pipeline-race'):
+            raise ValueError('Sendability requires observed native, offline, model or pipeline text.')
         for entry in report['reports']:
             if (len(entry['trials']) != len(targets) * report.get('repeats', 1)
                     or any(t['status'] != 'ok' for t in entry['trials'])):

@@ -3,7 +3,7 @@ import json
 import math
 
 REVIEW_MODES = ('fixture-launch', 'live-stop-request', 'native-key-event')
-MODES = REVIEW_MODES + ('native-simulation', 'offline-text', 'model-race')
+MODES = REVIEW_MODES + ('native-simulation', 'offline-text', 'model-race', 'pipeline-race')
 
 
 def _object(pairs):
@@ -52,6 +52,11 @@ def validate(report, protocol, manifest, ids, *, review=False, repeats=None):
             raise ValueError('Model races require numbered rounds.')
     elif 'model_race' in report:
         raise ValueError('Unexpected model race metadata.')
+    if mode == 'pipeline-race':
+        if repeats is None:
+            raise ValueError('Pipeline races require numbered rounds.')
+    elif 'pipeline_race' in report:
+        raise ValueError('Unexpected pipeline metadata.')
     if 'race' in report:
         if (report['race'] is not True or repeats is None
                 or mode not in ('native-key-event', 'native-simulation')):
@@ -103,7 +108,7 @@ def validate(report, protocol, manifest, ids, *, review=False, repeats=None):
                     raise ValueError('review requires complete successful runs')
                 continue
             require_string(trial.get('text'), f'text for {clip_id}')
-            if mode not in ('offline-text', 'model-race'):
+            if mode not in ('offline-text', 'model-race', 'pipeline-race'):
                 _milliseconds(trial.get('wait_ms'), 'wait_ms')
             if mode.startswith('native-'):
                 _milliseconds(trial.get('first_ms'), 'first_ms')
@@ -112,3 +117,7 @@ def validate(report, protocol, manifest, ids, *, review=False, repeats=None):
     if mode == 'model-race':
         import model_contract
         model_contract.validate(report)
+
+    if mode == 'pipeline-race':
+        import pipeline_contract
+        pipeline_contract.validate(report)

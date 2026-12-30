@@ -65,6 +65,26 @@ jobs:
           assert scores['reports'][0]['summary']['model']['real_time_factor'] > 0
           assert 'Model leaderboard' in page and 'test transcript' not in page
           PY
+      - name: Replay saved drafts and run a full pipeline offline
+        run: |
+          ./derby race-cleanup --input results/models-run.json --provider livekit --dry-run
+          ./derby race-cleanup --input results/models-run.json --provider builtin --prompts conservative,balanced -o results/replay.json
+          ./derby race-pipelines --stt-provider local --stt-config results/models.json --stt-models baseline --provider builtin -o results/full.json
+          ./derby validate results/full.stt.json
+          ./derby validate results/full.json
+          ./derby report results/replay.json --html results/replay.html
+          ./derby report results/replay.json --json > results/replay-scores.json
+          ./derby compare results/full.json results/replay.json --baseline-app 'baseline + rules-v1 + balanced' --candidate-app 'baseline + rules-v1 + balanced'
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          page = Path('results/replay.html').read_text()
+          scores = json.loads(Path('results/replay-scores.json').read_bytes())
+          assert scores['mode'] == 'pipeline-race' and scores['complete']
+          assert len(scores['head_to_head']) == 4
+          assert scores['head_to_head'][-1]['baseline']['name'] == 'candidate'
+          assert 'Pipeline leaderboard' in page and 'test transcript' not in page
+          PY
       - name: Verify the documented demo
         run: |
           mkdir -p results
@@ -94,7 +114,7 @@ jobs:
       - name: Exercise the SDK with a simulated speech gateway
         run: |
           python -m pip install --only-binary=:all: 'livekit-agents==1.9.7'
-          python -m unittest -v test_livekit_provider test_livekit_stt
+          python -m unittest -v test_livekit_provider test_livekit_stt test_cleanup_adapters
 
   native:
     runs-on: macos-15

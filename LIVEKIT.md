@@ -1,4 +1,4 @@
-# Generate and transcribe speech through LiveKit
+# Generate, transcribe and edit speech through LiveKit
 
 [LiveKit Inference](https://docs.livekit.io/agents/models/inference/) lets
 one LiveKit Cloud project use multiple speech models. Derby uses the
@@ -109,3 +109,10 @@ trial.
 
 Keep these measurements separate from native dictation app wait times
 and local file processing times.
+
+## Compare cleanup models
+
+Use the same project for [cleanup requests](CLEANUP_ADAPTERS.md#preview-livekit-cleanup).
+[Pipeline races](PIPELINES.md) can reuse saved recognition results or
+start from a suite of WAVs. Cleanup has separate text permissions and
+input limits.

@@ -152,6 +152,9 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, h
         race_html.save(html, race_html.render(scores, pairs))
     elif as_json:
         print(json.dumps(scores, indent=2, allow_nan=False))
+    elif scores['mode'] == 'pipeline-race':
+        import pipeline_report
+        print(pipeline_report.render(scores))
     elif scores['mode'] == 'model-race':
         import model_scores
         print(model_scores.render(scores))
@@ -322,10 +325,15 @@ def main(argv=None):
     if argv and argv[0] in ('suites', 'compose'):
         import registry
         return registry.main(argv)
+    if argv and argv[0] in ('race-cleanup', 'race-pipelines'):
+        import pipeline_race
+        return pipeline_race.main(argv)
     if argv and argv[0] == 'race-models':
         import model_race
         return model_race.main(argv[1:])
-    tools = {'race-models': 'compare recognition models on the same audio without desktop control',
+    tools = {'race-cleanup': 'replay saved model transcripts through cleanup models and prompts',
+             'race-pipelines': 'race recognition and cleanup together on the same recordings',
+             'race-models': 'compare recognition models on the same audio without desktop control',
              'suites': 'list and verify available benchmarks',
              'compose': 'combine community contributions into a local benchmark',
              'audit': 'check a personal dataset before sharing',

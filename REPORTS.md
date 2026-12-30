@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.8
+# Raw report format · Derby 0.9
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -77,6 +77,7 @@ model, settings and conversion steps separately.
 | `native-simulation` | v1, developer-v1, human-v1 | `first_ms`, `wait_ms` | No |
 | `offline-text` | All | Timing ignored | No |
 | `model-race` | v1, developer-v1, human-v1 | Model clocks below | No |
+| `pipeline-race` | v1, developer-v1, human-v1 | Separate STT and cleanup clocks | No |
 
 Timing fields for app trials are numbers from 0 through 10,000 ms,
 the v1 observation deadline. First text cannot follow the final revision.
@@ -172,3 +173,19 @@ Scored JSON includes `summary.model` with coverage, failure rate,
 successful and attempted audio seconds, script alignment, timing medians,
 real-time factor and estimates. The standard `wer_on_success` measures
 target WER. Raw transcripts stay out of scored reports.
+
+## Pipeline runs
+
+A [pipeline race](PIPELINES.md) includes numbered rounds. The top-level
+`pipeline_race` holds `kind` (full or replay), providers, timeouts, the
+source report SHA-256 and a digest of each selected baseline's observations
+excluding judgments. These hashes track inputs and cannot authenticate an
+untrusted report.
+
+Each entry has a `pipeline` descriptor with source, model, prompt label,
+prompt SHA-256 and optional prices. A null model identifies the raw STT
+baseline. Cleanup successes contain edited text, `cleanup_ms` and nullable
+input and output token counts. Failed trials contain only ID, repeat and
+status. Scoring matches the source by name, clip and repeat to derive stage
+totals and changes in `summary.pipeline`. Blind sendability review is
+available on complete runs. Timed native editing requires a desktop race.
