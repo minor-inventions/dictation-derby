@@ -1,14 +1,17 @@
 """The local audio and target contract shared by runs, validation and review."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 from pathlib import Path
 import re
+import wave
 
 import bench
+import human
 import reports
 
 ROOT = Path(__file__).resolve().parent
 NAMES = ('v1', 'developer-v1', 'human-v1')
+PERSONAL = {'personal': 'dev', 'personal-holdout': 'holdout'}
 DEVELOPER_SHA = '7b5180cff8b811123adf032fe1808b68f95db9d7bacde04894fba075b8b4e3c8'
 MAX_REPEATS = 10
 VERDICTS = ('sendable', 'edit', 'critical')
@@ -20,10 +23,62 @@ class Suite:
     directory: Path
     manifest: str
     rows: list
+    durations: dict = field(default_factory=dict)
+    scenarios: dict = field(default_factory=dict)
+    context: dict = field(default_factory=dict)
 
     @property
     def targets(self):
         return {row['id']: row['target'] for row in self.rows}
+
+
+def _personal(rows):
+    import scenarios
+    library = {c['id']: c for c in scenarios.load()}
+    selected = {}
+    seen = set()
+    for row in rows:
+        key = row.get('scenario_id')
+        if (row.get('source') != 'personal' or row.get('scenario_sha256') != scenarios.SHA256
+                or not isinstance(key, str) or key not in library or key in seen
+                or row.get('split') != library[key]['split'] or row['category'] != library[key]['category']
+                or row['split'] != rows[0]['split'] or row['speaker'] != rows[0]['speaker']):
+            raise ValueError('Expected unique personal scenarios from one split and one speaker.')
+        selected[row['id']] = library[key]
+        seen.add(key)
+    return selected
+
+
+def _speech(rows):
+    import conditions
+    context, prompts = {}, {}
+    if any(r.get('source') == 'personal' or 'scenario_id' in r for r in rows):
+        prompts = _personal(rows)
+        context.update(track='personal', split=rows[0]['split'])
+    elif any(r.get('collection') == 'read-v1' for r in rows):
+        split = rows[0].get('partition')
+        if split not in ('dev', 'holdout') or any(
+                r.get('source') != 'LibriSpeech' or r.get('collection') != 'read-v1'
+                or r.get('partition') != split for r in rows):
+            raise ValueError('Expected one LibriSpeech partition.')
+        context.update(track='read-v1', split=split)
+    condition = conditions.validate(rows)
+    if condition:
+        context['condition'] = condition
+    return prompts, context
+
+
+def for_run(name, human_dir=None):
+    # Personal suites share the native human audio protections and speaker grouping.
+    if name not in PERSONAL:
+        return load(name, human_dir)
+    directory = human_dir or ROOT / 'results' / name
+    if not directory.exists():
+        raise ValueError(f'Missing {name} recordings. Run ./derby record --split {PERSONAL[name]} first.')
+    corpus = load('human-v1', directory)
+    if not corpus.scenarios or corpus.context['split'] != PERSONAL[name]:
+        raise ValueError('Personal recordings do not match the requested split.')
+    return corpus
 
 
 def load(protocol, human_dir=None):
@@ -55,6 +110,7 @@ def load(protocol, human_dir=None):
         raise ValueError('Expected 1–256 clips.')
     seen = set()
     size = 0
+    durations = {}
     for row in rows:
         if not isinstance(row, dict) or not all(
                 isinstance(row.get(k), str) and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', row[k])
@@ -71,8 +127,20 @@ def load(protocol, human_dir=None):
         size += path.stat().st_size
         if size > 300 * 1024 * 1024:
             raise ValueError('Suite exceeds 300 MiB.')
-        if hashlib.sha256(path.read_bytes()).hexdigest() != row.get('sha256'):
+        if protocol == 'human-v1' and path.stat().st_size > 12 * 1024 * 1024:
+            raise ValueError('Expected an imported mono PCM16 WAV.')
+        audio = path.read_bytes()
+        if hashlib.sha256(audio).hexdigest() != row.get('sha256'):
             raise ValueError('Changed suite audio.')
+        if protocol == 'human-v1':
+            try:
+                rate, samples = human._pcm(audio)
+            except (wave.Error, EOFError) as exc:
+                raise ValueError('Expected an imported mono PCM16 WAV.') from exc
+            durations[key] = len(samples) / (2 * rate)
+    if protocol == 'human-v1':
+        prompts, context = _speech(rows)
+        return Suite(protocol, directory, expected, rows, durations, prompts, context)
     return Suite(protocol, directory, expected, rows)
 
 
@@ -84,7 +152,13 @@ def extended(report):
 def checked(report, human_dir=None, review=False):
     if not isinstance(report, dict):
         raise ValueError('Expected a raw report object.')
-    corpus = load(report.get('protocol'), human_dir)
+    if 'personal_suite' in report:
+        name = report['personal_suite']
+        if report.get('protocol') != 'human-v1' or not isinstance(name, str) or name not in PERSONAL:
+            raise ValueError('Unknown personal suite.')
+        corpus = for_run(name, human_dir)
+    else:
+        corpus = load(report.get('protocol'), human_dir)
     repeats = None
     if extended(report):
         repeats = report.get('repeats')

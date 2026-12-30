@@ -6,7 +6,7 @@ Dictation Derby compares Mac dictation apps on the same audio in the same
 editor. Measure how long you wait, how often the text needs no changes,
 and how much time you spend fixing it.
 
-## Quick start · Derby 0.5
+## Quick start · Derby 0.6
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -19,6 +19,43 @@ From the checkout, run `./derby --help` for the full command list. Python
 Open the new HTML file locally. The demo uses scripted answers to check
 Derby. HTML and raw reports never replace existing files. Pick fresh names
 each time.
+
+## Build a personal benchmark
+
+Which app handles your voice, corrections and vocabulary best? Start with
+five [guided takes](RECORD.md) on a Mac. Use your normal microphone in a
+private space, before configuring a loopback for races. You choose when
+to start each take and can replay, edit the intended text or discard it.
+Choose **save** at the end. Use invented examples.
+
+```sh
+./derby scenarios --ids correction-01,negation-01,spontaneous-01
+./derby record
+./derby race --simulate --suite personal
+./derby report --html results/personal-check.html
+```
+
+Simulation checks the workflow with scripted drafts. For a real comparison,
+follow [guided setup](NATIVE.md#guided-setup) and verify permission for
+each receiving app and its providers. They may transmit your voice.
+For example, after setting up these app IDs, run the following.
+
+```sh
+./derby race morse-dev wispr-flow --suite personal --allow-human-audio
+./derby report --html results/personal-race.html
+```
+
+The [100 scenarios](SCENARIOS.md) span ten categories including developer
+requests, self-corrections, negation, spontaneous messages and long-form
+dictation. Use the 80 development prompts to refine settings. Keep the
+20 held-out prompts for a later check with `./derby record --split holdout`
+and `--suite personal-holdout`. Recordings stay local until you choose
+to use them in a live app. Keep raw reports and audio private.
+
+To test resilience, [add reproducible noise](CONDITIONS.md) to a separate
+copy. To try a broader range of speakers without recording yourself,
+[import the 40-speaker read-speech sample](HUMAN.md#expanded-read-speech).
+The standard bundled suites still work without recordings or downloads.
 
 ## Race dictation apps
 
@@ -74,7 +111,8 @@ Keep the raw files local. Simulations and demos provide no product measurements.
 | --- | --- | --- |
 | `v1` (default) | Six short smoke tests, including names, numbers and corrections | Bundled synthetic clips |
 | [`developer-v1`](DEVELOPER.md) | 16 prompts covering paths, identifiers, flags, negation and other developer details | Bundled synthetic clips |
-| [`human-v1`](HUMAN.md) | Your own consented recordings, a 12-speaker LibriSpeech sample, or the optional Voice Arena split | Locally imported recordings |
+| [`personal`, `personal-holdout`](RECORD.md) | Your voice and intended final text on distinct sets of prompts | Private recordings or existing WAVs |
+| [`human-v1`](HUMAN.md) | Consented recordings, 12 or 40 LibriSpeech speakers, or optional Voice Arena data | Locally imported recordings |
 | [`detail-v1`](DETAILS.md) | Paired name and quantity contrasts | Offline only, via `details.py` |
 
 Try two developer rounds on a Mac. This headless smoke test needs no apps,

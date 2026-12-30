@@ -112,3 +112,28 @@ jobs:
           diff = json.loads(Path('results/diff.json').read_bytes())
           assert diff['complete'] and diff['scripted'] and 'paired' not in diff
           PY
+      - name: Compile the recorder and rehearse a private session without a microphone
+        run: |
+          swiftc tools/record.swift -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker tools/record.plist -o results/derby-record
+          ./derby scenarios --json > results/prompts.json
+          # Use a synthetic WAV for the file path only. No recording or playback.
+          echo '[{"scenario_id":"correction-01","audio":"input.wav","target":"Move the design review to Friday at 3."}]' > results/takes.json
+          ./derby record --from-json results/takes.json --accept-rights
+          ./derby noise results/personal --snr-db 15 --seed 7 --output results/noisy
+          ./derby race --suite personal --simulate -o results/personal.json
+          ./derby validate results/personal.json
+          ./derby report results/personal.json --json > results/personal-scores.json
+          ./derby race --suite personal --simulate --human-dir results/noisy -o results/condition.json
+          ./derby compare results/personal.json results/condition.json --noise-dir results/noisy --baseline-app 'App A' --candidate-app 'App A' --html results/condition.html
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          assert len(json.loads(Path('results/prompts.json').read_bytes())) == 80
+          scores = json.loads(Path('results/personal-scores.json').read_bytes())
+          assert scores['speech'] == {'track': 'personal', 'split': 'dev'}
+          summary = scores['reports'][0]['summary']
+          assert summary['critical_details']['review'] == 1 and summary['by_duration']['short']['successes'] == 1
+          page = Path('results/condition.html').read_text()
+          assert '15 dB SNR' in page and 'Scripted results' in page
+          assert 'Friday' not in page and 'correction-01' not in page
+          PY

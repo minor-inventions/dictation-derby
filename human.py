@@ -115,17 +115,24 @@ def _decode_flac(data):
         return _pcm(_read(dst, 12 * 1024 * 1024))
 
 
-def _libri_cases(stream):
+def _libri_cases(stream, split=None):
     # Two bounded streaming passes allow for audio preceding its transcript.
     # Read regular members into memory only. Never extract paths from the tar.
     selected = {}
     speakers = set()
+    # The original twelve speakers all occur in the first thirty. For
+    # expanded sets, choose two different lengths per speaker, preserving
+    # the original archive's deterministic order.
+    expanded = {}
+
     with tarfile.open(fileobj=stream, mode='r|gz') as archive:
         for item in archive:
             match = re.fullmatch(r'LibriSpeech/test-clean/([0-9]+)/([0-9]+)/\1-\2\.trans\.txt', item.name)
             if not match or not item.isfile() or item.size > 1024 * 1024:
                 continue
             speaker, chapter = match.groups()
+            if split:
+                expanded.setdefault(speaker, {})
             if speaker in speakers:
                 continue
             for line in archive.extractfile(item).read().decode().splitlines():
@@ -133,7 +140,18 @@ def _libri_cases(stream):
                 if not re.fullmatch(f'{speaker}-{chapter}-[0-9]+', uid):
                     continue
                 tokens = words.split()
-                if 5 <= len(tokens) <= 12 and tokens[0] in (
+                if split:
+                    if 5 <= len(tokens) <= 12:
+                        length = 'short'
+                    elif 15 <= len(tokens) <= 30:
+                        length = 'medium'
+                    else:
+                        continue
+                    expanded[speaker].setdefault(length, (chapter, uid, words))
+                    if len(expanded[speaker]) == 2:
+                        speakers.add(speaker)
+                        break
+                elif 5 <= len(tokens) <= 12 and tokens[0] in (
                         'I', 'WE', 'HE', 'SHE', 'IT', 'YOU', 'THEY', 'THE', 'THIS'):
                     target = re.sub(r'\bi\b', 'I', words.capitalize()) + '.'
                     selected[f'LibriSpeech/test-clean/{speaker}/{chapter}/{uid}.flac'] = (uid, speaker, target)
@@ -141,10 +159,17 @@ def _libri_cases(stream):
                     break
             if len(selected) == LIBRI_COUNT:
                 return selected
+    if split and len(speakers) == len(expanded) == 40:
+        chosen = list(expanded)[:30] if split == 'dev' else list(expanded)[30:]
+        for speaker in chosen:
+            for chapter, uid, words in expanded[speaker].values():
+                target = re.sub(r'\bi\b', 'I', words.capitalize()) + '.'
+                selected[f'LibriSpeech/test-clean/{speaker}/{chapter}/{uid}.flac'] = (uid, speaker, target)
+        return selected
     raise ValueError('not enough eligible LibriSpeech speakers')
 
 
-def _librispeech(source):
+def _librispeech(source, split=None):
     if source.is_symlink() or not source.is_file() or source.stat().st_size > 350 * 1024 * 1024:
         raise ValueError('expected the original LibriSpeech test-clean archive')
     with source.open('rb') as stream:
@@ -154,7 +179,7 @@ def _librispeech(source):
         if digest.hexdigest() != LIBRI_SHA:
             raise ValueError('unexpected LibriSpeech test-clean digest. See HUMAN.md')
         stream.seek(0)
-        selected = _libri_cases(stream)
+        selected = _libri_cases(stream, split)
         stream.seek(0)
         with tarfile.open(fileobj=stream, mode='r|gz') as archive:
             for item in archive:
@@ -162,9 +187,11 @@ def _librispeech(source):
                     continue
                 uid, speaker, target = selected.pop(item.name)
                 rate, samples = _decode_flac(archive.extractfile(item).read())
-                yield (target, speaker, 'read-speech', rate, samples,
-                       dict(source='LibriSpeech', source_id=uid, revision=LIBRI_SHA,
-                            split='test-clean', license='CC-BY-4.0', normalization='sentence-case-period'))
+                info = dict(source='LibriSpeech', source_id=uid, revision=LIBRI_SHA,
+                            split='test-clean', license='CC-BY-4.0', normalization='sentence-case-period')
+                if split:
+                    info.update(collection='read-v1', partition=split)
+                yield (target, speaker, 'read-speech', rate, samples, info)
                 if not selected:
                     return
     raise ValueError('missing selected LibriSpeech recording')
@@ -219,9 +246,13 @@ def main(argv=None):
                          help='use 12 speakers from the CC BY 4.0 LibriSpeech test-clean archive')
     formats.add_argument('--voice-arena', action='store_true',
                          help='use the CC BY-NC 4.0 test split. See HUMAN.md for requirements')
+    parser.add_argument('--split', choices=('dev', 'holdout'),
+                        help='expanded LibriSpeech selection, 30 dev or 10 held-out speakers')
     parser.add_argument('--accept-rights', required=True, action='store_true',
                         help='confirm consent and rights for this use, including applicable license terms')
     args = parser.parse_args(argv)
+    if args.split and not args.librispeech:
+        parser.error('--split requires --librispeech')
     dest = args.output
     try:
         if dest.is_symlink() or dest.exists():
@@ -229,8 +260,10 @@ def main(argv=None):
         if ROOT in dest.resolve().parents and ROOT / 'results' not in dest.resolve().parents:
             raise ValueError('keep imported audio under results/ or outside this checkout')
         dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        loader = _librispeech if args.librispeech else _arena if args.voice_arena else _local
-        rows = loader(args.source)
+        if args.librispeech:
+            rows = _librispeech(args.source, args.split)
+        else:
+            rows = _arena(args.source) if args.voice_arena else _local(args.source)
         with tempfile.TemporaryDirectory(dir=dest.parent) as scratch:
             staged = Path(scratch) / 'corpus'
             staged.mkdir(mode=0o700)

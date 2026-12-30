@@ -40,8 +40,9 @@ results. A first round after calibration is already warmed up.
   punctuation error can disappear during normalization.
 - **Details** check specific developer spans or the three original v1 slots.
   [Developer rules](DEVELOPER.md) flag missing or changed details and
-  separate ambiguous context for manual review. Human recordings have no
-  built-in critical spans. Use the blind review below.
+  separate ambiguous context for manual review. [Personal prompts](SCENARIOS.md) add
+  checks for explicit corrections and negation. For unannotated recordings,
+  use blind review below.
 - **Consistency** counts clips with differing final text across rounds.
   Only clips that succeeded in every round enter the denominator. Repeating
   the same mistake can produce perfectly consistent output.

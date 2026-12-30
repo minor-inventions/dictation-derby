@@ -1,0 +1,882 @@
+[
+  {
+    "id": "correction-01",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Move the design review to Thursday, actually Friday, at three.”",
+    "target": "Move the design review to Friday at 3.",
+    "critical": {
+      "aliases": [
+        "Move the design review to Friday at three."
+      ],
+      "reversals": [
+        "Move the design review to Thursday at 3.",
+        "Move the design review to Thursday at three."
+      ]
+    }
+  },
+  {
+    "id": "negation-01",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Don’t delete the staging database. Just clear the cache.”",
+    "target": "Don’t delete the staging database. Just clear the cache.",
+    "critical": {
+      "aliases": [
+        "Do not delete the staging database. Just clear the cache."
+      ],
+      "reversals": [
+        "Delete the staging database. Just clear the cache.",
+        "Do delete the staging database. Just clear the cache."
+      ]
+    }
+  },
+  {
+    "id": "developer-01",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Move the retry logic into client dot swift and keep the public interface unchanged.”",
+    "target": "Move the retry logic into Client.swift and keep the public interface unchanged."
+  },
+  {
+    "id": "ai-prompt-01",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask a coding assistant to trace a slow search from the text field to the database. Specify what evidence you want before it makes edits.",
+    "target": null
+  },
+  {
+    "id": "conversation-01",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "Say “Hey, um, are you still coming over tonight? I can save you a seat.”",
+    "target": "Hey, are you still coming over tonight? I can save you a seat."
+  },
+  {
+    "id": "formatting-01",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Packing list. New line. Dash tent. New line. Dash warm socks. New line. Dash headlamp.”",
+    "target": "Packing list\n- Tent\n- Warm socks\n- Headlamp"
+  },
+  {
+    "id": "names-01",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “Could you introduce Mira Patel to Jonas Reed before the workshop?”",
+    "target": "Could you introduce Mira Patel to Jonas Reed before the workshop?"
+  },
+  {
+    "id": "numbers-01",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “I ordered fifteen red folders and fifty blue ones.”",
+    "target": "I ordered 15 red folders and 50 blue ones."
+  },
+  {
+    "id": "spontaneous-01",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "A friend missed a train connection. Suggest a new meeting spot and explain how to find you. Invent the location.",
+    "target": null
+  },
+  {
+    "id": "long-form-01",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Describe a small app you wish existed. Explain who would use it, walk through a typical day and finish with the first feature you would build.",
+    "target": null
+  },
+  {
+    "id": "correction-02",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Reserve a table for six, sorry, make that eight people.”",
+    "target": "Reserve a table for eight people.",
+    "critical": {
+      "aliases": [
+        "Reserve a table for 8 people."
+      ],
+      "reversals": [
+        "Reserve a table for six people.",
+        "Reserve a table for 6 people."
+      ]
+    }
+  },
+  {
+    "id": "negation-02",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Please disable guest access before the demo.”",
+    "target": "Please disable guest access before the demo.",
+    "critical": {
+      "aliases": [
+        "Please turn off guest access before the demo."
+      ],
+      "reversals": [
+        "Please enable guest access before the demo.",
+        "Please turn on guest access before the demo.",
+        "Please do not disable guest access before the demo.",
+        "Please don’t disable guest access before the demo."
+      ]
+    }
+  },
+  {
+    "id": "developer-02",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “The user underscore id column needs an index in Postgres.”",
+    "target": "The user_id column needs an index in Postgres."
+  },
+  {
+    "id": "ai-prompt-02",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask an assistant to turn rough notes into a weekly update. Describe your audience, tone and preferred length.",
+    "target": null
+  },
+  {
+    "id": "conversation-02",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "You invited someone to a picnic and now expect rain. Send them a casual voice message with a backup plan.",
+    "target": null
+  },
+  {
+    "id": "formatting-02",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Thanks for the quick reply. New paragraph. Could we try again on Monday?”",
+    "target": "Thanks for the quick reply.\n\nCould we try again on Monday?"
+  },
+  {
+    "id": "names-02",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “The package for Leila Chen is waiting at the Cedar Street entrance.”",
+    "target": "The package for Leila Chen is waiting at the Cedar Street entrance."
+  },
+  {
+    "id": "numbers-02",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “Split the invoice into three payments of eighty-five dollars each.”",
+    "target": "Split the invoice into 3 payments of $85 each."
+  },
+  {
+    "id": "spontaneous-02",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Describe a favorite object without naming it. Give three clues that would help someone guess.",
+    "target": null
+  },
+  {
+    "id": "long-form-02",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Talk a new teammate through a fictional release. Include the checks you run, a possible failure and the decision to roll back.",
+    "target": null
+  },
+  {
+    "id": "correction-03",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Send the draft to Alex, wait, send it to Jamie instead.”",
+    "target": "Send the draft to Jamie.",
+    "critical": {
+      "aliases": [
+        "Send the draft to Jamie instead."
+      ],
+      "reversals": [
+        "Send the draft to Alex.",
+        "Send the draft to Alex instead."
+      ]
+    }
+  },
+  {
+    "id": "negation-03",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Do not merge this change until the tests pass.”",
+    "target": "Do not merge this change until the tests pass.",
+    "critical": {
+      "aliases": [
+        "Don’t merge this change until the tests pass."
+      ],
+      "reversals": [
+        "Merge this change until the tests pass.",
+        "Merge this change before the tests pass.",
+        "Do merge this change until the tests pass."
+      ]
+    }
+  },
+  {
+    "id": "developer-03",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Run npm test with the dash dash watch flag.”",
+    "target": "Run npm test with the --watch flag."
+  },
+  {
+    "id": "ai-prompt-03",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask for a unit test that reproduces a missing notification after a device wakes. State what the test should assert.",
+    "target": null
+  },
+  {
+    "id": "conversation-03",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "Say “I think, uh, I think we left the umbrella in the taxi.”",
+    "target": "I think we left the umbrella in the taxi."
+  },
+  {
+    "id": "formatting-03",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Subject colon workshop reminder. New paragraph. Doors open at nine.”",
+    "target": "Subject: Workshop reminder\n\nDoors open at nine."
+  },
+  {
+    "id": "names-03",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “Anika Rao and Theo Brooks are hosting the Riverbend Book Club.”",
+    "target": "Anika Rao and Theo Brooks are hosting the Riverbend Book Club."
+  },
+  {
+    "id": "numbers-03",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “The download is two point four gigabytes and it’s eighty percent complete.”",
+    "target": "The download is 2.4 GB and it’s 80% complete."
+  },
+  {
+    "id": "spontaneous-03",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Imagine you returned a rental bicycle with a broken bell. Explain the problem to the shop and ask a question.",
+    "target": null
+  },
+  {
+    "id": "long-form-03",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Dictate a proposal for a neighborhood garden. Cover the location, shared responsibilities, an objection and how you would address it.",
+    "target": null
+  },
+  {
+    "id": "correction-04",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Use the blue banner, no, use the green banner on the home page.”",
+    "target": "Use the green banner on the home page.",
+    "critical": {
+      "aliases": [],
+      "reversals": [
+        "Use the blue banner on the home page."
+      ]
+    }
+  },
+  {
+    "id": "negation-04",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Keep the backup folder intact.”",
+    "target": "Keep the backup folder intact.",
+    "critical": {
+      "aliases": [
+        "Leave the backup folder intact."
+      ],
+      "reversals": [
+        "Delete the backup folder.",
+        "Do not keep the backup folder intact.",
+        "Don’t keep the backup folder intact."
+      ]
+    }
+  },
+  {
+    "id": "developer-04",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Rename get user by id to fetch user by id in the TypeScript client.”",
+    "target": "Rename getUserById to fetchUserById in the TypeScript client."
+  },
+  {
+    "id": "ai-prompt-04",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask an assistant to compare two storage formats for a small desktop app. Include one constraint and request a recommendation.",
+    "target": null
+  },
+  {
+    "id": "conversation-04",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "You are running late for a board game night. Ask the group to start without you and suggest how you can join the next round.",
+    "target": null
+  },
+  {
+    "id": "formatting-04",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “One, check the cables. Two, restart the router. Three, test the connection.”",
+    "target": "1. Check the cables.\n2. Restart the router.\n3. Test the connection."
+  },
+  {
+    "id": "names-04",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “Please put the Westbrook tickets under the name Robin Silva.”",
+    "target": "Please put the Westbrook tickets under the name Robin Silva."
+  },
+  {
+    "id": "numbers-04",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “Set a timer for an hour and forty-five minutes.”",
+    "target": "Set a timer for 1 hour and 45 minutes."
+  },
+  {
+    "id": "spontaneous-04",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Pitch an unusual sandwich to a skeptical friend. Describe the ingredients, then give the sandwich a name.",
+    "target": null
+  },
+  {
+    "id": "long-form-04",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Explain how you would plan a weekend trip for a group with different interests. Include travel, meals, downtime and a change of plans.",
+    "target": null
+  },
+  {
+    "id": "correction-05",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Set the timeout to fifty, sorry, fifteen seconds.”",
+    "target": "Set the timeout to 15 seconds.",
+    "critical": {
+      "aliases": [
+        "Set the timeout to fifteen seconds."
+      ],
+      "reversals": [
+        "Set the timeout to 50 seconds.",
+        "Set the timeout to fifty seconds."
+      ]
+    }
+  },
+  {
+    "id": "negation-05",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Don’t share the draft outside the team.”",
+    "target": "Don’t share the draft outside the team.",
+    "critical": {
+      "aliases": [
+        "Do not share the draft outside the team.",
+        "Never share the draft outside the team."
+      ],
+      "reversals": [
+        "Share the draft outside the team.",
+        "Do share the draft outside the team."
+      ]
+    }
+  },
+  {
+    "id": "developer-05",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Update the read me dot m d file in the docs slash setup directory.”",
+    "target": "Update the README.md file in the docs/setup directory."
+  },
+  {
+    "id": "ai-prompt-05",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask a writing assistant for three short product names. Describe the product, forbid one overused word and request reasons for each choice.",
+    "target": null
+  },
+  {
+    "id": "conversation-05",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "Say “So, um, about the rehearsal, could we start a little earlier?”",
+    "target": "So, about the rehearsal, could we start a little earlier?"
+  },
+  {
+    "id": "formatting-05",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Hi Dev. New paragraph. I found the missing adapter. New paragraph. Thanks, Kim.”",
+    "target": "Hi Dev,\n\nI found the missing adapter.\n\nThanks,\nKim"
+  },
+  {
+    "id": "names-05",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “Ask Samira Haddad to meet Max Nguyen at the Orion Theater.”",
+    "target": "Ask Samira Haddad to meet Max Nguyen at the Orion Theater."
+  },
+  {
+    "id": "numbers-05",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “The train leaves at seven oh five and arrives at eight forty.”",
+    "target": "The train leaves at 7:05 and arrives at 8:40."
+  },
+  {
+    "id": "spontaneous-05",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Invent a brief status update for a community event. Mention one finished task, one blocker and one request for help.",
+    "target": null
+  },
+  {
+    "id": "long-form-05",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Describe a fictional bug that happens only when two windows are open. Include the steps, what you expected, what you saw and one possible explanation.",
+    "target": null
+  },
+  {
+    "id": "correction-06",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Book the small room, actually the large room, for our planning session.”",
+    "target": "Book the large room for our planning session.",
+    "critical": {
+      "aliases": [],
+      "reversals": [
+        "Book the small room for our planning session."
+      ]
+    }
+  },
+  {
+    "id": "negation-06",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Turn off automatic uploads on mobile data.”",
+    "target": "Turn off automatic uploads on mobile data.",
+    "critical": {
+      "aliases": [
+        "Disable automatic uploads on mobile data."
+      ],
+      "reversals": [
+        "Turn on automatic uploads on mobile data.",
+        "Enable automatic uploads on mobile data.",
+        "Don’t turn off automatic uploads on mobile data.",
+        "Do not turn off automatic uploads on mobile data."
+      ]
+    }
+  },
+  {
+    "id": "developer-06",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Pin React to version eighteen point three point one in package dot json.”",
+    "target": "Pin React to version 18.3.1 in package.json."
+  },
+  {
+    "id": "ai-prompt-06",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask for a database migration plan that keeps old clients working. Specify what to preserve and how to verify the migration.",
+    "target": null
+  },
+  {
+    "id": "conversation-06",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "A neighbor offered to feed your fictional cat. Explain the routine and thank them in a short friendly message.",
+    "target": null
+  },
+  {
+    "id": "formatting-06",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Release notes. New line. Fixed colon missing icons. New line. Added colon keyboard navigation.”",
+    "target": "Release notes\nFixed: Missing icons\nAdded: Keyboard navigation"
+  },
+  {
+    "id": "names-06",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “The train from Portland stops in Salem before it reaches Eugene.”",
+    "target": "The train from Portland stops in Salem before it reaches Eugene."
+  },
+  {
+    "id": "numbers-06",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “We need twelve sheets measuring eight and a half by eleven inches.”",
+    "target": "We need 12 sheets measuring 8.5 by 11 inches."
+  },
+  {
+    "id": "spontaneous-06",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Summarize a made-up sports match in two or three sentences. Include a score and describe a surprise.",
+    "target": null
+  },
+  {
+    "id": "long-form-06",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Tell a story about a misplaced package. Start with the discovery, introduce a mistaken assumption and end by explaining where the package went.",
+    "target": null
+  },
+  {
+    "id": "correction-07",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Move the deadline from May to July, wait, make that June.”",
+    "target": "Move the deadline from May to June.",
+    "critical": {
+      "aliases": [],
+      "reversals": [
+        "Move the deadline from May to July."
+      ]
+    }
+  },
+  {
+    "id": "negation-07",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Never include access tokens in the log.”",
+    "target": "Never include access tokens in the log.",
+    "critical": {
+      "aliases": [
+        "Do not include access tokens in the log.",
+        "Don’t include access tokens in the log."
+      ],
+      "reversals": [
+        "Include access tokens in the log.",
+        "Always include access tokens in the log."
+      ]
+    }
+  },
+  {
+    "id": "developer-07",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “The slash api slash v two slash orders endpoint returns a four oh four.”",
+    "target": "The /api/v2/orders endpoint returns a 404."
+  },
+  {
+    "id": "ai-prompt-07",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask an assistant to draft a support reply for a delayed parcel. Specify what information it should avoid inventing.",
+    "target": null
+  },
+  {
+    "id": "conversation-07",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "Say “Well, I was going to, uh, I was going to bring cookies. Is that okay?”",
+    "target": "Well, I was going to bring cookies. Is that okay?"
+  },
+  {
+    "id": "formatting-07",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “Question colon where do I sign in? New line. Answer colon use the link in your invitation.”",
+    "target": "Question: Where do I sign in?\nAnswer: Use the link in your invitation."
+  },
+  {
+    "id": "names-07",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “Nadia Flores will interview Owen Park for the Lantern Review.”",
+    "target": "Nadia Flores will interview Owen Park for the Lantern Review."
+  },
+  {
+    "id": "numbers-07",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “Round three point one four one five nine to two decimal places.”",
+    "target": "Round 3.14159 to 2 decimal places."
+  },
+  {
+    "id": "spontaneous-07",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Invent an idea for a podcast episode. Explain the topic and the first question you would ask a guest.",
+    "target": null
+  },
+  {
+    "id": "long-form-07",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Draft a design review for a new calendar view. Describe the first impression, what works, one confusing interaction and a concrete improvement.",
+    "target": null
+  },
+  {
+    "id": "correction-08",
+    "category": "correction",
+    "split": "dev",
+    "prompt": "Say “Change the delivery address to the north gate, no, the west gate.”",
+    "target": "Change the delivery address to the west gate.",
+    "critical": {
+      "aliases": [],
+      "reversals": [
+        "Change the delivery address to the north gate."
+      ]
+    }
+  },
+  {
+    "id": "negation-08",
+    "category": "negation",
+    "split": "dev",
+    "prompt": "Say “Leave the microphone muted during playback.”",
+    "target": "Leave the microphone muted during playback.",
+    "critical": {
+      "aliases": [
+        "Keep the microphone muted during playback."
+      ],
+      "reversals": [
+        "Leave the microphone unmuted during playback.",
+        "Unmute the microphone during playback.",
+        "Do not leave the microphone muted during playback.",
+        "Don’t leave the microphone muted during playback."
+      ]
+    }
+  },
+  {
+    "id": "developer-08",
+    "category": "developer",
+    "split": "dev",
+    "prompt": "Say “Add a guard clause in Sources slash Derby Core slash Runner dot swift.”",
+    "target": "Add a guard clause in Sources/DerbyCore/Runner.swift."
+  },
+  {
+    "id": "ai-prompt-08",
+    "category": "ai-prompt",
+    "split": "dev",
+    "prompt": "Ask a coding assistant to investigate why offline edits disappear after syncing. Include the device state and what to preserve during diagnosis.",
+    "target": null
+  },
+  {
+    "id": "conversation-08",
+    "category": "conversation",
+    "split": "dev",
+    "prompt": "A teammate had a rough presentation. Send a supportive message that includes one specific compliment and a concrete offer of help.",
+    "target": null
+  },
+  {
+    "id": "formatting-08",
+    "category": "formatting",
+    "split": "dev",
+    "prompt": "Say “The label should read open quote ready for review close quote in the sidebar.”",
+    "target": "The label should read “Ready for review” in the sidebar."
+  },
+  {
+    "id": "names-08",
+    "category": "names",
+    "split": "dev",
+    "prompt": "Say “The Eastlake Quartet is playing at Willow Hall with Luca Rossi.”",
+    "target": "The Eastlake Quartet is playing at Willow Hall with Luca Rossi."
+  },
+  {
+    "id": "numbers-08",
+    "category": "numbers",
+    "split": "dev",
+    "prompt": "Say “Room two oh six has twenty-four seats and six tables.”",
+    "target": "Room 206 has 24 seats and 6 tables."
+  },
+  {
+    "id": "spontaneous-08",
+    "category": "spontaneous",
+    "split": "dev",
+    "prompt": "Leave a fictional voicemail for a repair shop describing a noise, when it happens and how you would like them to follow up.",
+    "target": null
+  },
+  {
+    "id": "long-form-08",
+    "category": "long-form",
+    "split": "dev",
+    "prompt": "Speak for about a minute in your own words. Explain a simple game to someone who has never played it. Cover the goal, a typical turn, a common mistake and how the game ends.",
+    "target": null
+  },
+  {
+    "id": "correction-09",
+    "category": "correction",
+    "split": "holdout",
+    "prompt": "Say “Use the monthly plan, sorry, switch that to the annual plan.”",
+    "target": "Use the annual plan.",
+    "critical": {
+      "aliases": [
+        "Switch to the annual plan."
+      ],
+      "reversals": [
+        "Use the monthly plan.",
+        "Switch to the monthly plan."
+      ]
+    }
+  },
+  {
+    "id": "negation-09",
+    "category": "negation",
+    "split": "holdout",
+    "prompt": "Say “Please don’t publish the announcement before noon.”",
+    "target": "Please don’t publish the announcement before noon.",
+    "critical": {
+      "aliases": [
+        "Please do not publish the announcement before noon."
+      ],
+      "reversals": [
+        "Please publish the announcement before noon.",
+        "Please do publish the announcement before noon."
+      ]
+    }
+  },
+  {
+    "id": "developer-09",
+    "category": "developer",
+    "split": "holdout",
+    "prompt": "Say “Pass the request through the auth middleware in src slash server dot t s.”",
+    "target": "Pass the request through the auth middleware in src/server.ts."
+  },
+  {
+    "id": "ai-prompt-09",
+    "category": "ai-prompt",
+    "split": "holdout",
+    "prompt": "Ask an assistant for a step-by-step plan to move a photo library to a new drive. Describe the verification you want before deleting anything.",
+    "target": null
+  },
+  {
+    "id": "conversation-09",
+    "category": "conversation",
+    "split": "holdout",
+    "prompt": "Say “Can you, uh, can you bring the spare folding chairs on your way over?”",
+    "target": "Can you bring the spare folding chairs on your way over?"
+  },
+  {
+    "id": "formatting-09",
+    "category": "formatting",
+    "split": "holdout",
+    "prompt": "Say “Meeting agenda. New paragraph. One, introductions. Two, budget review. Three, next steps.”",
+    "target": "Meeting agenda\n\n1. Introductions\n2. Budget review\n3. Next steps"
+  },
+  {
+    "id": "names-09",
+    "category": "names",
+    "split": "holdout",
+    "prompt": "Say “Elena Ortiz will lead the tour of the Northpoint Observatory.”",
+    "target": "Elena Ortiz will lead the tour of the Northpoint Observatory."
+  },
+  {
+    "id": "numbers-09",
+    "category": "numbers",
+    "split": "holdout",
+    "prompt": "Say “The opening bid was nine hundred and ninety dollars and fifty cents.”",
+    "target": "The opening bid was $990.50."
+  },
+  {
+    "id": "spontaneous-09",
+    "category": "spontaneous",
+    "split": "holdout",
+    "prompt": "Imagine a package arrived a week early. Explain the situation and propose two pickup options to a fictional customer.",
+    "target": null
+  },
+  {
+    "id": "long-form-09",
+    "category": "long-form",
+    "split": "holdout",
+    "prompt": "Speak for about a minute in your own words. Dictate a handoff for a half-finished prototype. Explain the original goal, what changed, what remains uncertain and the next experiment.",
+    "target": null
+  },
+  {
+    "id": "correction-10",
+    "category": "correction",
+    "split": "holdout",
+    "prompt": "Say “Make the image six hundred, actually nine hundred pixels wide.”",
+    "target": "Make the image 900 pixels wide.",
+    "critical": {
+      "aliases": [
+        "Make the image nine hundred pixels wide."
+      ],
+      "reversals": [
+        "Make the image 600 pixels wide.",
+        "Make the image six hundred pixels wide."
+      ]
+    }
+  },
+  {
+    "id": "negation-10",
+    "category": "negation",
+    "split": "holdout",
+    "prompt": "Say “Only turn on the heater after the window is closed.”",
+    "target": "Only turn on the heater after the window is closed.",
+    "critical": {
+      "aliases": [
+        "Turn on the heater only after the window is closed."
+      ],
+      "reversals": [
+        "Turn on the heater before the window is closed.",
+        "Only turn on the heater before the window is closed.",
+        "Do not turn on the heater after the window is closed.",
+        "Don’t turn on the heater after the window is closed."
+      ]
+    }
+  },
+  {
+    "id": "developer-10",
+    "category": "developer",
+    "split": "holdout",
+    "prompt": "Say “The job uses Redis for caching and SQLite for local storage.”",
+    "target": "The job uses Redis for caching and SQLite for local storage."
+  },
+  {
+    "id": "ai-prompt-10",
+    "category": "ai-prompt",
+    "split": "holdout",
+    "prompt": "Ask a coding assistant to find every caller of a legacy method. Give the method a fictional name and explain how the results should be organized.",
+    "target": null
+  },
+  {
+    "id": "conversation-10",
+    "category": "conversation",
+    "split": "holdout",
+    "prompt": "Leave a short note for a friend who is borrowing your fictional studio. Explain one house rule and where the spare supplies are kept.",
+    "target": null
+  },
+  {
+    "id": "formatting-10",
+    "category": "formatting",
+    "split": "holdout",
+    "prompt": "Say “To do. New line. Dash sort invoices. New line. Dash scan receipts. New line. Dash file the originals.”",
+    "target": "To do\n- Sort invoices\n- Scan receipts\n- File the originals"
+  },
+  {
+    "id": "names-10",
+    "category": "names",
+    "split": "holdout",
+    "prompt": "Say “Please send copies to Ravi Shah and Maeve Kelly at Harbor Press.”",
+    "target": "Please send copies to Ravi Shah and Maeve Kelly at Harbor Press."
+  },
+  {
+    "id": "numbers-10",
+    "category": "numbers",
+    "split": "holdout",
+    "prompt": "Say “We sold thirty tickets on Friday and thirteen on Saturday.”",
+    "target": "We sold 30 tickets on Friday and 13 on Saturday."
+  },
+  {
+    "id": "spontaneous-10",
+    "category": "spontaneous",
+    "split": "holdout",
+    "prompt": "A community center has one empty room. Pitch an unexpected use for it and name one thing you would need to get started.",
+    "target": null
+  },
+  {
+    "id": "long-form-10",
+    "category": "long-form",
+    "split": "holdout",
+    "prompt": "Speak for about a minute in your own words. Imagine a group is redesigning the sign-up flow for a volunteer event. Describe the current problem, two possible solutions and how to test them.",
+    "target": null
+  }
+]
