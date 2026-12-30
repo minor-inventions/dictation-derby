@@ -58,7 +58,8 @@ class Benchmark(unittest.TestCase):
         self.assertEqual(bench.summary(degraded)['unchanged'], 1)
         for row in exact + degraded:
             row['wait_ms'] = 600
-        report = dict(manifest=bench.MANIFEST, protocol='v1', reports=reports)
+        report = dict(manifest=bench.MANIFEST, protocol='v1', reports=reports,
+                      platform='test', mode='fixture-launch')
         review(report, lambda a, b: 600 if a == b else 1200, 42)
         key = 'wait_and_edit_minutes_per_100'
         self.assertEqual(reports[0]['summary'][key], 2)
@@ -68,9 +69,10 @@ class Benchmark(unittest.TestCase):
             review(report, None, 42)
 
     def test_native_review(self):
-        rows = [dict(id=r['id'], text=r['target'] + '!', status='ok', wait_ms=50)
+        rows = [dict(id=r['id'], text=r['target'] + '!', status='ok', wait_ms=50, first_ms=10)
                 for r in bench.corpus()]
-        report = dict(manifest=bench.MANIFEST, protocol='v1', reports=[dict(trials=rows)],
+        report = dict(manifest=bench.MANIFEST, protocol='v1', platform='test',
+                      reports=[dict(app=dict(name='A'), trials=rows)],
                       mode='native-simulation')
         with self.assertRaises(ValueError):
             review(report, None, 42)

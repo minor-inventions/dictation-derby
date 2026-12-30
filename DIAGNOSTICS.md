@@ -1,9 +1,9 @@
-# Diagnostics v1
+# Diagnostics v2
 
 Use this optional report to explain a Derby v1 run. The scorer verifies the
 local manifest and WAVs, reads only the supplied report and recomputes scores
-from output text. It never invokes an adapter. The v1 runner, timing, review,
-targets and original results remain unchanged.
+from output text. It never invokes an adapter. The v1 clips, timing rules and targets
+remain frozen. See [report validation](REPORTS.md) for input requirements.
 
 ```sh
 python3 diagnostics.py results/demo.json > results/demo-diagnostics.json
@@ -35,19 +35,42 @@ python3 -c 'import json; print([a["summary"] for a in json.load(open("results/de
   on its few successes. Exit 0 means every clip succeeded for every adapter,
   1 means the report is incomplete, and 2 indicates invalid input.
 
+### Reproducing scores from before 0.2
+
+Use the same scorer for both runs in a comparison. Each diagnostic, detail
+and comparison output identifies its scoring rules in `diagnostics`.
+
+```sh
+python3 diagnostics.py --scorer diagnostics-v1 results/demo.json
+python3 details.py --scorer diagnostics-v1 results/detail-input.json
+python3 compare.py --scorer diagnostics-v1 results/baseline.json results/candidate.json
+```
+
+This option keeps the old normalization for valid reports. Input checks
+and source hashes reflect the current checkout. For the original tooling
+and report layout, use commit `1dcc266fefade36506e5d4a95b9320c576fcc803`.
+
 ### Normalization
 
 Apply Unicode NFKC and case folding. Split at punctuation, whitespace and
 underscores. Keep adjacent ASCII signs on digit strings. Expand unsigned
 ASCII integers from 0 through 99 without leading zeros to English words.
-“42”, “forty two” and “forty-two” match. No fuzzy spelling, filler removal
-or date parsing. These rules cover this small English corpus. Changing them
-requires another diagnostics version.
+“42”, “forty two” and “forty-two” match.
+
+In v2 a leading decimal point or comma stays attached to digits. Digit
+groups separated by punctuation or whitespace form one literal token.
+For example, v1 expanded both parts of “40.2” into “forty two”, which
+incorrectly earned credit for 42. In v2 neither “40.2” nor “40 2” matches
+42. A trailing sentence period in “42.” is still ignored. These conservative
+rules treat ambiguous groups literally without inferring a locale.
+
+These rules cover this small English corpus. They omit fuzzy spelling,
+filler removal and date parsing. Changes require a new diagnostics version.
 
 ### Reproducibility and privacy
 
 Keep the input file byte-for-byte. The report records SHA-256 values for
-the input, scorer, local bench.py and corpus manifest, plus the Unicode
+the input, scorer, validator, local bench.py and corpus manifest, plus the Unicode
 version, input platform, mode and supplied app name, version and processing
 type. Local source hashes identify scoring code. They cannot authenticate
 the original recording. Keep the runner revision, adapter settings,

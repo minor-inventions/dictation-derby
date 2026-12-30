@@ -51,9 +51,14 @@ only if both contrast members match in that voice. Inspect `by_kind`
 and `by_voice` for counts of individual clips. Missing keys mean zero.
 Retain the original denominator when a trial fails or needs review.
 
-The scorer applies Diagnostics v1 word normalization. It checks the
-surrounding words against the frozen left and right phrases and marks
-changed boundaries for review. Within those boundaries the entire name
+Derby 0.2 uses [Diagnostics v2 normalization](DIAGNOSTICS.md#normalization).
+The `detail-v1` corpus and raw input format are unchanged. `20.4` no longer
+earns credit for `24`. For historical scores, pass `--scorer diagnostics-v1`
+to both `details.py` and `compare.py`. Each comparison uses one scorer for
+both inputs, including the checks for collapsed pairs and changed mistakes.
+
+The scorer checks the surrounding words against the frozen left and right
+phrases and marks changed boundaries for review. Within those boundaries the entire name
 or count must match. Quantity symbols such as a sign or percent trigger
 review. Spelled and numeric counts can match even if capitalization,
 punctuation or digit formatting still costs character edits. This narrow

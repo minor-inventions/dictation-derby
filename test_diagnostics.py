@@ -112,6 +112,9 @@ class Diagnostics(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_report()
         self.report['mode'] = 'offline-text'
+        with self.assertRaises(ValueError):
+            self.run_report()  # NaN is invalid JSON even in unused fields.
+        self.rows[0]['wait_ms'] = 12.5
         self.assertNotIn('wait_ms', json.dumps(self.run_report()))
 
     def test_partial_cli_exit(self):
@@ -123,3 +126,20 @@ class Diagnostics(unittest.TestCase):
                                  capture_output=True, text=True)
             self.assertEqual(run.returncode, 1)
             self.assertFalse(json.loads(run.stdout)['complete'])
+
+    def test_numeric_boundaries_and_legacy_replay(self):
+        for value in ['40.2', '４０．２', '40,2', '40, 2', '40 2', '40/2', '.42', '40. 2']:
+            with self.subTest(value=value):
+                self.rows[2]['text'] = f'We need {value} boxes.'
+                scored = self.run_report()
+                self.assertEqual(scored['diagnostics'], 'diagnostics-v2')
+                summary = scored['reports'][0]['summary']
+                self.assertNotEqual(summary['details']['number'], 'match')
+                self.assertGreater(summary['wer_on_success'], 0)
+        self.rows[2]['text'] = 'We need 40.2 boxes.'
+        legacy = diag.diagnose(json.dumps(self.report).encode(), 'diagnostics-v1')
+        self.assertEqual(legacy['diagnostics'], 'diagnostics-v1')
+        self.assertEqual(legacy['reports'][0]['summary']['details']['number'], 'match')
+        self.assertEqual(legacy['reports'][0]['summary']['wer_on_success'], 0)
+        with self.assertRaises(ValueError):
+            diag.diagnose(json.dumps(self.report).encode(), 'future')
