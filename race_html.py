@@ -5,6 +5,7 @@ import os
 import sys
 
 import comparison
+import study
 
 # Never embed score objects, raw metadata, or trial text in the document.
 # Values from reports go only into escaped text nodes or numeric formats.
@@ -169,7 +170,7 @@ def _intervals(scores):
             if metric['inconclusive']:
                 interval += '<small>Inconclusive</small>'
             rows.append((_label(pair['candidate']), [name, f'{metric["delta"]:+.2f} {unit}', interval]))
-    group = 'speaker' if scores['protocol'] == 'human-v1' else 'clip'
+    group = study.group_unit(scores['protocol'], scores.get('speech', {}))
     return ('<section><h2>Paired differences</h2>'
             f'<p class="note">Each app minus {_label(scores["paired"][0]["baseline"])}. '
             'Positive percentage points (pp) favor the candidate. Negative times favor the candidate. '
@@ -288,7 +289,8 @@ def render(scores: dict, pairs: list) -> str:
     scripted = mode in ('native-simulation', 'fixture-launch')
     complete = scores['complete']
     human = protocol == 'human-v1'
-    title = SUITES[protocol]
+    track = scores.get('speech', {}).get('track')
+    title = {'generated': 'Generated speech', 'community': 'Community recordings'}.get(track, SUITES[protocol])
     selection = scores.get('selection') is True
     count_label = 'Baseline and candidate' if selection else _count(len(entries), 'app')
     state = 'Complete' if complete else 'Incomplete'
@@ -323,6 +325,21 @@ def render(scores: dict, pairs: list) -> str:
                  '<div class="cards">')
     parts.extend(_card(entry) for entry in entries)
     parts.append('</div></section>')
+
+    field, unit = ('by_voice', 'Voice') if track == 'generated' else ('by_speaker', 'Speaker')
+    rows = []
+    for entry in entries:
+        for i, group in enumerate(entry['summary'].get(field, []), 1):
+            times = [f'{group[key]:.1f} ms' if key in group else '—'
+                     for key in ('first_ms_p50', 'wait_ms_p50')]
+            rows.append((f'{unit} {i}', [_label(entry['app']['name']),
+                         f"{group['successes']}/{group['planned']}", _percent(group['exact_per_attempt']),
+                         _percent(group['wer_on_success']), *times]))
+    if rows:
+        heading = f'By {unit.lower()}'
+        parts.append(f'<section><h2>{heading}</h2>'
+                     + _table(heading, [unit, 'App', 'Successful', 'Exact', 'Word error',
+                                        'First text p50', 'Final text p50'], rows) + '</section>')
 
     groups = {key: i for i, key in enumerate(entries[0]['summary'].get('by_category', {}), 1)}
 

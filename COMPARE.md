@@ -1,4 +1,4 @@
-# Compare apps and builds · Derby 0.6
+# Compare apps and builds · Derby 0.7
 
 Use two raw Derby reports to find changes between builds. Use one report
 to compare apps tested in the same session. Both paths rescore the original
@@ -37,6 +37,12 @@ For a [noise test](CONDITIONS.md), supply the clean directory with
 exception to identical audio. Derby checks the same app name, version and
 processing labels, reconstructs every mixed WAV and checks all metadata.
 Keep model settings and environment fixed as well.
+
+For [generated](GENERATE.md) or [community](PUBLISH.md) suites, the
+saved name selects the clean dataset automatically. Use only
+`--noise-dir DIR` for the candidate in a clean versus noisy comparison.
+Compare apps on one fixed set of WAVs. Scores from different voice models
+describe different audio and cannot be paired as identical inputs.
 
 For the original two single-app `detail-v1` files, the default command
 retains the [contrast-pair JSON](DETAILS.md#compare-two-runs), including

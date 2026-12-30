@@ -6,7 +6,7 @@ Dictation Derby compares Mac dictation apps on the same audio in the same
 editor. Measure how long you wait, how often the text needs no changes,
 and how much time you spend fixing it.
 
-## Quick start · Derby 0.6
+## Quick start · Derby 0.7
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -56,6 +56,27 @@ To test resilience, [add reproducible noise](CONDITIONS.md) to a separate
 copy. To try a broader range of speakers without recording yourself,
 [import the 40-speaker read-speech sample](HUMAN.md#expanded-read-speech).
 The standard bundled suites still work without recordings or downloads.
+
+## Add voices to a benchmark
+
+Use `./derby suites` to list validated datasets. To try more voices
+without recording a person, [generate a private suite](GENERATE.md).
+This preview uses no credentials or API credits.
+
+```sh
+./derby generate --provider livekit --scenarios developer --voices 2 \
+  --output cartesia-dev-v1 --dry-run
+```
+
+[LiveKit Inference](LIVEKIT.md) lets one project use several speech models.
+Derby also supports [ElevenLabs, OpenAI and offline meSpeak](PROVIDERS.md).
+Generate once, check the WAVs and replay the same files for every app.
+Reports separate generated voices from human speakers.
+
+To share your own recordings, run `./derby audit personal` and read the
+[contribution guide](PUBLISH.md). Public release requires explicit review,
+credit, license and consent. Derby prepares local files only. Combine
+reviewed versions with `./derby compose` for a multi-speaker race.
 
 ## Race dictation apps
 
@@ -113,6 +134,8 @@ Keep the raw files local. Simulations and demos provide no product measurements.
 | [`developer-v1`](DEVELOPER.md) | 16 prompts covering paths, identifiers, flags, negation and other developer details | Bundled synthetic clips |
 | [`personal`, `personal-holdout`](RECORD.md) | Your voice and intended final text on distinct sets of prompts | Private recordings or existing WAVs |
 | [`human-v1`](HUMAN.md) | Consented recordings, 12 or 40 LibriSpeech speakers, or optional Voice Arena data | Locally imported recordings |
+| [Generated](GENERATE.md) | The same scripts in multiple synthetic voices | Named private suites |
+| [Community](PUBLISH.md) | Contributed speech and multi-speaker comparisons | Versioned recordings |
 | [`detail-v1`](DETAILS.md) | Paired name and quantity contrasts | Offline only, via `details.py` |
 
 Try two developer rounds on a Mac. This headless smoke test needs no apps,
@@ -128,7 +151,7 @@ the installed apps. A repeat changes which app goes first for each clip.
 The [study guide](STUDY.md) explains how to read the paired estimates,
 inspect inconsistent outputs and run a blind “would you send it?” review.
 
-Human recordings stay outside Git. Import and live playback have separate
+Private recordings stay outside Git. Import and live playback have separate
 permission checks. See the [human speech guide](HUMAN.md) for licensing,
 local import and playback. Never use a simulation to rank products.
 
@@ -273,7 +296,8 @@ your adapter. Keep those results separate from the original six-clip v1.
 ## Repository license and provenance
 
 The [MIT license](LICENSE) covers Derby's original code, documentation and
-contributions to the benchmark corpus. The generators record how the
+bundled synthetic benchmarks. Community recordings have the individual
+terms and credits in each contribution's `contribution.json`. The generators record how the
 synthetic WAV files were made with [meSpeak.js](https://www.masswerk.at/mespeak/)
 2.0.2 using the en-us and en-rp voices. The synthesizer is a separate GPL
 tool used during preparation. Derby ships the recordings and manifests.

@@ -8,6 +8,7 @@ import diagnostics as diag
 import reports
 import suite
 
+SOURCE = suite.ROOT
 DRAWS = 2000
 SEED = 4104
 
@@ -31,6 +32,34 @@ def _durations(trials):
         counts['wer_on_success'] = counts['word_errors'] / words if words else None
         counts['audio_seconds'] = round(counts['audio_seconds'], 3)
     return groups
+
+
+def _speakers(trials, corpus, mode):
+    """Use first-seen ordinals so private speaker and model identifiers stay local."""
+    groups = defaultdict(list)
+    for i, trial in enumerate(trials):
+        groups[corpus.rows[i % len(corpus.rows)]['speaker']].append(trial)
+    result = []
+    for group in groups.values():
+        ok = [t for t in group if t['status'] == 'ok']
+        words = sum(t['alignment']['reference_words'] for t in ok)
+        errors = sum(t['alignment']['errors'] for t in ok)
+        attempts = sum(t['status'] != 'unattempted' for t in group)
+        exact = sum(t['exact'] for t in ok)
+        stats = dict(planned=len(group), attempts=attempts, successes=len(ok), exact=exact,
+                     exact_per_attempt=exact / attempts if attempts else None,
+                     wer_on_success=errors / words if words else None)
+        if mode == 'native-key-event' and ok:
+            for field in ('first_ms', 'wait_ms'):
+                stats[field + '_p50'] = sorted(t[field] for t in ok)[(len(ok)-1)//2]
+        result.append(stats)
+    return result
+
+
+def group_unit(protocol, speech):
+    if speech.get('track') == 'generated':
+        return 'voice'
+    return 'speaker' if protocol == 'human-v1' else 'clip'
 
 
 def score_app(entry, corpus, mode, repeats, judged, timed):
@@ -94,6 +123,8 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
         critical_details=dict(checks), by_category=dict(categories), rounds=rounds)
     if corpus.durations:
         summary['by_duration'] = _durations(trials)
+        field = 'by_voice' if corpus.context.get('track') == 'generated' else 'by_speaker'
+        summary[field] = _speakers(trials, corpus, mode)
     if timed:
         summary['wait_and_edit_minutes_per_100'] = sum(
             t['wait_ms'] + t['edit_ms'] for t in trials) / len(trials) / 600
@@ -161,12 +192,14 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
         files.append('critical.py')
     if corpus.protocol == 'human-v1':
         files.extend(['human.py', 'conditions.py'])
+    if corpus.context.get('track') == 'generated':
+        files.append('generate.py')
     if corpus.scenarios:
         files.extend(['scenarios.py', 'scenarios-v1.json'])
     result = dict(protocol=corpus.protocol, manifest=corpus.manifest, repeats=repeats,
                   diagnostics=version, scoring='study-v1', mode=mode, platform=data['platform'],
                   unicode_version=unicodedata.unidata_version,
-                  source_sha256={f: hashlib.sha256((suite.ROOT / f).read_bytes()).hexdigest()
+                  source_sha256={f: hashlib.sha256((SOURCE / f).read_bytes()).hexdigest()
                                  for f in files},
                   input_sha256=hashlib.sha256(raw).hexdigest(), complete=complete, reports=apps)
     if corpus.context:
@@ -174,7 +207,7 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     if mode == 'native-key-event' and data.get('warmup') == 'detail-v1/en-us-invite-0':
         result['warmup'] = data['warmup']
     if complete and mode != 'native-simulation' and len(apps) > 1:
-        result['bootstrap'] = dict(unit='speaker' if corpus.protocol == 'human-v1' else 'clip',
+        result['bootstrap'] = dict(unit=group_unit(corpus.protocol, corpus.context),
                                    seed=SEED, draws=DRAWS)
         result['paired'] = [paired(apps[0], a, corpus, repeats, judged) for a in apps[1:]]
     return result

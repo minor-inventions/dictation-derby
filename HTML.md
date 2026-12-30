@@ -23,6 +23,10 @@ also supply `--human-dir DIR`. Keep that directory for rescoring.
   punctuation and whitespace. Check how many trials succeeded before reading
   word error rates or wait times. The p50 value is the median. A dash means
   the metric is unavailable.
+- **By speaker** or **By voice** groups clips by first appearance in the
+  manifest. Look for a drop in accuracy or slower final text for a particular
+  voice. Only live native runs show per-group latency. Speaker handles,
+  voice IDs and generated suite names stay off the page.
 - **Head-to-head tables** compare each later app with the first app in the
   input. The candidate wins when only its draft matches the target exactly.
   If neither draft matches, the trial is a tie even if one needs fewer edits.

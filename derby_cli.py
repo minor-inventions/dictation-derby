@@ -181,6 +181,12 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, h
                 rate = f'{wer:.1%}' if wer is not None else 'undefined'
                 print(f"  {length} · {metrics['successes']}/{metrics['planned']} successful"
                       f" · {metrics['exact']} exact · {rate} word error rate on successes")
+            for field, unit in [('by_speaker', 'Speaker'), ('by_voice', 'Voice')]:
+                for number, group in enumerate(s.get(field, []), 1):
+                    wait = group.get('wait_ms_p50')
+                    latency = f' · final text p50 {wait:.1f} ms' if wait is not None else ''
+                    print(f"  {unit} {number} · {group['successes']}/{group['planned']} successful"
+                          f" · {group['exact']}/{group['attempts']} exact{latency}")
             if s.get('critical_details'):
                 c = s['critical_details']
                 print(f"  Details  {c.get('match', 0)} matched  ·  {c.get('mismatch', 0)} wrong"
@@ -229,7 +235,7 @@ def run(args):
             raise ValueError('Choose positional IDs or --apps, not both.')
         args.apps = ','.join(args.ids)
     if race or args.command == 'run':
-        speech = args.suite == 'human-v1' or args.suite in suite.PERSONAL
+        speech = args.suite not in ('v1', 'developer-v1')
         if speech and not args.simulate and not args.allow_human_audio:
             raise ValueError('Live apps may transmit recordings. Confirm permission for every app '
                              'and provider before adding --allow-human-audio.')
@@ -272,7 +278,7 @@ def run(args):
                       'stopped before advancing.', flush=True)
         else:
             mode = '--simulate-suite' if simulate else '--guided-suite'
-        print(f"{corpus.protocol} · {count(len(corpus.rows), 'clip')} × "
+        print(f"{args.suite} · {count(len(corpus.rows), 'clip')} × "
               f"{count(args.repeats, 'round')} × {count(len(apps), 'app')}", flush=True)
         apps = dict(apps=apps, protocol=corpus.protocol, directory=str(corpus.directory),
                     manifest=corpus.manifest, repeats=args.repeats,
@@ -290,9 +296,9 @@ def run(args):
                 status, raw = native(binary, mode, apps)
             if not raw:
                 return status or 2
-            if corpus and args.suite in suite.PERSONAL:
+            if corpus and args.suite not in suite.NAMES:
                 data = reports.loads(raw)
-                data['personal_suite'] = args.suite
+                data['personal_suite' if args.suite in suite.PERSONAL else 'named_suite'] = args.suite
                 raw = json.dumps(data, indent=2, allow_nan=False).encode()
             if record is not None:
                 raw = provenance.attach(raw, record)
@@ -307,7 +313,16 @@ def run(args):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    tools = {'record': 'create a private personal suite from guided recordings',
+    if argv and argv[0] in ('suites', 'compose'):
+        import registry
+        return registry.main(argv)
+    tools = {'suites': 'list and verify available benchmarks',
+             'compose': 'combine community contributions into a local benchmark',
+             'audit': 'check a personal dataset before sharing',
+             'publish': 'prepare a reviewed contribution for Git locally',
+             'providers': 'manage optional speech provider credentials',
+             'generate': 'create private benchmark audio from scripted scenarios',
+             'record': 'create a private personal suite from guided recordings',
              'scenarios': 'browse the development or held-out recording prompts',
              'noise': 'create a reproducible noisy copy of a local human suite',
              'import-human': 'prepare a private human-v1 suite from local files',
@@ -338,7 +353,7 @@ def main(argv=None):
             cmd.add_argument('-o', '--output', type=Path, help='new private raw report file')
         if name in ('run', 'race'):
             cmd.add_argument('--settings', type=Path, help='record private model and environment labels from JSON')
-            cmd.add_argument('--suite', choices=(*suite.NAMES, *suite.PERSONAL), default='v1')
+            cmd.add_argument('--suite', default='v1', help='benchmark name (see ./derby suites)')
             cmd.add_argument('--repeats', type=int, choices=range(1, suite.MAX_REPEATS + 1), default=1)
             cmd.add_argument('--human-dir', type=Path, help='local human-v1 directory')
             cmd.add_argument('--allow-human-audio', action='store_true',
