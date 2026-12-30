@@ -1,0 +1,55 @@
+name: Dictation Derby release check
+description: Evaluate two raw dictation reports locally against a trusted threshold file.
+inputs:
+  baseline:
+    description: Path to the raw baseline report
+    required: true
+  candidate:
+    description: Path to the raw candidate report
+    required: true
+  policy:
+    description: Path to a trusted threshold file
+    default: derby.yaml
+  baseline-app:
+    description: Exact entry name in a multi-entry baseline
+    default: ''
+  candidate-app:
+    description: Exact entry name in a multi-entry candidate
+    default: ''
+  human-dir:
+    description: Directory containing the matching private human-v1 suite
+    default: ''
+outputs:
+  decision:
+    description: pass, fail, inconclusive or invalid
+    value: ${{ steps.evaluate.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - name: Evaluate Derby thresholds
+      id: evaluate
+      shell: bash
+      env:
+        BASELINE: ${{ inputs.baseline }}
+        CANDIDATE: ${{ inputs.candidate }}
+        POLICY: ${{ inputs.policy }}
+        BASELINE_APP: ${{ inputs.baseline-app }}
+        CANDIDATE_APP: ${{ inputs.candidate-app }}
+        HUMAN_DIR: ${{ inputs.human-dir }}
+      run: |
+        set -euo pipefail
+        args=("--against-file=$BASELINE" "--policy=$POLICY")
+        if [[ -n "$BASELINE_APP" ]]; then args+=("--baseline-app=$BASELINE_APP"); fi
+        if [[ -n "$CANDIDATE_APP" ]]; then args+=("--candidate-app=$CANDIDATE_APP"); fi
+        if [[ -n "$HUMAN_DIR" ]]; then args+=("--human-dir=$HUMAN_DIR"); fi
+        status=0
+        python3 -Es "$GITHUB_ACTION_PATH/derby" check "${args[@]}" -- "$CANDIDATE" || status=$?
+        case "$status" in
+          0) decision=pass ;;
+          1) decision=fail ;;
+          3) decision=inconclusive ;;
+          *) decision=invalid ;;
+        esac
+        echo "decision=$decision" >> "$GITHUB_OUTPUT"
+        echo "### Dictation Derby · $decision" >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"

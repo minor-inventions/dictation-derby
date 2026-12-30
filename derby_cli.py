@@ -322,6 +322,9 @@ def run(args):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ('baseline', 'check', 'history', 'rerun'):
+        import gate_cli
+        return gate_cli.main(argv)
     if argv and argv[0] in ('suites', 'compose'):
         import registry
         return registry.main(argv)
@@ -331,7 +334,11 @@ def main(argv=None):
     if argv and argv[0] == 'race-models':
         import model_race
         return model_race.main(argv[1:])
-    tools = {'race-cleanup': 'replay saved model transcripts through cleanup models and prompts',
+    tools = {'baseline': 'save and list private regression baselines',
+             'check': 'evaluate release thresholds against a baseline',
+             'history': 'view past checks against a saved baseline',
+             'rerun': 'diagnose flagged model or cleanup cases in isolation',
+             'race-cleanup': 'replay saved model transcripts through cleanup models and prompts',
              'race-pipelines': 'race recognition and cleanup together on the same recordings',
              'race-models': 'compare recognition models on the same audio without desktop control',
              'suites': 'list and verify available benchmarks',

@@ -67,7 +67,9 @@ def _select(args):
 
 
 def _authorize(args, corpus, names, rates):
-    seconds = math.fsum(corpus.durations.values()) * args.repeats
+    # A targeted retry may contain the same clip from several original rounds.
+    durations = [corpus.durations[r['id']] for r in corpus.rows]
+    seconds = math.fsum(durations) * args.repeats
     total = seconds * len(names)
     count = len(corpus.rows) * args.repeats * len(names)
     models = '1 model' if len(names) == 1 else f'{len(names)} models'
@@ -88,7 +90,7 @@ def _authorize(args, corpus, names, rates):
                 raise ValueError('Use both --confirm-spend and --max-audio-seconds.')
             print(f'Preview only. To authorize, add --confirm-spend --max-audio-seconds {math.ceil(total)}.')
             return False
-        if args.timeout <= max(corpus.durations.values()):
+        if args.timeout <= max(durations):
             raise ValueError('Allow more time than the longest clip for streaming.')
     if args.dry_run:
         print('Preview only. No trials started.')
@@ -122,7 +124,7 @@ def _report(args, corpus, names, rates):
     return data
 
 
-def _run(data, corpus, recognize):
+def _run(data, corpus, recognize, *, retry_cases=None):
     entries = data['reports']
     for repeat in range(data['repeats']):
         for index, row in enumerate(corpus.rows):
@@ -131,8 +133,14 @@ def _run(data, corpus, recognize):
             start = (index + repeat) % len(entries)
             for entry in entries[start:] + entries[:start]:
                 name = entry['app']['name']
-                print(f"Round {repeat + 1} · clip {index + 1}/{len(corpus.rows)} · {name}", flush=True)
-                trial = dict(id=row['id'], repeat=repeat + 1)
+                if retry_cases is None:
+                    number = repeat + 1
+                    label = f"Round {number} · clip {index + 1}/{len(corpus.rows)}"
+                else:
+                    number = retry_cases[index]['repeat']
+                    label = f"Retry round {number} · clip {retry_cases[index]['clip']}"
+                print(f"{label} · {name}", flush=True)
+                trial = dict(id=row['id'], repeat=number)
                 try:
                     observation = recognize(name, wav)
                     contract.measurement(data['model_race']['provider'], observation,
