@@ -1,4 +1,4 @@
-"""Set up, calibrate and compare Mac dictation apps."""
+"""Compare Mac dictation apps and speech recognition models."""
 import argparse
 from datetime import datetime
 import json
@@ -152,6 +152,12 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, h
         race_html.save(html, race_html.render(scores, pairs))
     elif as_json:
         print(json.dumps(scores, indent=2, allow_nan=False))
+    elif scores['mode'] == 'model-race':
+        import model_scores
+        print(model_scores.render(scores))
+        for index, pair in enumerate(pairs):
+            print()
+            print(comparison.render(pair, scores['paired'][index] if 'paired' in scores else None))
     else:
         mode = scores['mode']
         print(f"{scores['protocol']} · {mode} · {scores['diagnostics']}")
@@ -316,7 +322,11 @@ def main(argv=None):
     if argv and argv[0] in ('suites', 'compose'):
         import registry
         return registry.main(argv)
-    tools = {'suites': 'list and verify available benchmarks',
+    if argv and argv[0] == 'race-models':
+        import model_race
+        return model_race.main(argv[1:])
+    tools = {'race-models': 'compare recognition models on the same audio without desktop control',
+             'suites': 'list and verify available benchmarks',
              'compose': 'combine community contributions into a local benchmark',
              'audit': 'check a personal dataset before sharing',
              'publish': 'prepare a reviewed contribution for Git locally',

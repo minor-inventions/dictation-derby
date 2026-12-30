@@ -64,16 +64,23 @@ class _Run:
         if self.protocol == 'detail-v1':
             return details.score(entry, self.clips, self.version)
         if suite.extended(self.data) or 'judgment_seed' in self.data:
-            return study.score_app(entry, self.corpus, self.data['mode'], self.repeats,
-                                   'judgment_seed' in self.data, 'review_seed' in self.data
-                                   and suite.extended(self.data))
+            scored = study.score_app(entry, self.corpus, self.data['mode'], self.repeats,
+                                     'judgment_seed' in self.data, 'review_seed' in self.data
+                                     and suite.extended(self.data))
+            if self.data['mode'] == 'model-race':
+                import model_scores
+                model_scores.enrich_entry(scored, entry, self.corpus, self.data['model_race']['provider'])
+            return scored
         return diagnostics.score_app(entry, self.corpus.targets, self.data['mode'], self.version)
 
 
 def _info(run, entry):
     app, summary = entry['app'], entry['summary']
-    return dict(name=app['name'], version=app.get('version'), input_sha256=run.sha,
+    info = dict(name=app['name'], version=app.get('version'), input_sha256=run.sha,
                 successes=summary['successes'], planned=summary['planned'], exact=summary['exact'])
+    if 'model' in summary:
+        info['model'] = summary['model']
+    return info
 
 
 def _conditions(left, right, a, b):
@@ -83,6 +90,11 @@ def _conditions(left, right, a, b):
     if left is right:
         return warnings
     warnings.append('Separate runs can differ in cache, network or app state.')
+    if left['mode'] == 'model-race':
+        if left['model_race']['provider'] != right['model_race']['provider']:
+            warnings.append('File and streamed audio have different clocks. Compare accuracy only.')
+        if left['model_race']['timeout_seconds'] != right['model_race']['timeout_seconds']:
+            warnings.append('Model trial timeouts differ.')
 
     def binding(data, app):
         selected = next(e['app'] for e in data['reports'] if e['app']['name'] == app['name'])

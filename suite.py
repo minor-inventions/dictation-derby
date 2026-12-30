@@ -1,5 +1,5 @@
 """The local audio and target contract shared by runs, validation and review."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 from pathlib import Path
 import re
@@ -182,6 +182,29 @@ def load(protocol, human_dir=None):
     return Suite(protocol, directory, expected, rows)
 
 
+def audio(corpus, row):
+    """Recheck the bytes passed to a model, even after suite preflight."""
+    path = (bench.clip(row, corpus.directory) if corpus.protocol == 'v1'
+            else corpus.directory / row['audio'])
+    wav = human._read(path, 12 * 1024 * 1024)
+    if hashlib.sha256(wav).hexdigest() != row['sha256']:
+        raise ValueError('Changed model input. Restore the original suite.')
+    return wav
+
+
+def with_durations(corpus):
+    if corpus.durations:
+        return corpus
+    durations = {}
+    for row in corpus.rows:
+        try:
+            rate, samples = human._pcm(audio(corpus, row))
+        except (wave.Error, EOFError) as exc:
+            raise ValueError('Expected a complete PCM16 WAV.') from exc
+        durations[row['id']] = len(samples) / (2 * rate)
+    return replace(corpus, durations=durations)
+
+
 def extended(report):
     return isinstance(report, dict) and (
         report.get('protocol') in NAMES[1:] or 'repeats' in report)
@@ -209,10 +232,12 @@ def checked(report, human_dir=None, review=False):
         repeats = report.get('repeats')
         if type(repeats) is not int or not 1 <= repeats <= MAX_REPEATS:
             raise ValueError('Expected repeats from 1 through 10.')
-        if report.get('mode') not in ('native-key-event', 'native-simulation', 'offline-text'):
-            raise ValueError('Suite reports require native observations, simulation or offline text.')
+        if report.get('mode') not in ('native-key-event', 'native-simulation', 'offline-text', 'model-race'):
+            raise ValueError('Expected a native, simulated, offline or model race report.')
     reports.validate(report, corpus.protocol, corpus.manifest, corpus.targets,
                      review=review, repeats=repeats)
+    if report['mode'] == 'model-race':
+        corpus = with_durations(corpus)
     if extended(report) and 'review_seed' in report:
         if report['mode'] != 'native-key-event' or type(report['review_seed']) is not int:
             raise ValueError('Timed suite review requires a live native run.')
@@ -222,7 +247,7 @@ def checked(report, human_dir=None, review=False):
                     or not 0 <= t['edit_ms'] < 1e15 for t in entry['trials']):
                 raise ValueError('Expected an editing time for every trial.')
     if 'judgment_seed' in report:
-        if (report['mode'] not in ('native-key-event', 'offline-text')
+        if (report['mode'] not in ('native-key-event', 'offline-text', 'model-race')
                 or type(report['judgment_seed']) is not int):
             raise ValueError('Invalid blind review metadata.')
         for entry in report['reports']:

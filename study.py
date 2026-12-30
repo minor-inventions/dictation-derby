@@ -70,7 +70,8 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
     categories = defaultdict(Counter)
     for index in range(repeats):
         observed = entry['trials'][index * size:(index + 1) * size]
-        scored = diag.score_app(dict(app=entry['app'], trials=observed), targets, mode,
+        scored = diag.score_app(dict(app=entry['app'], trials=observed), targets,
+                                'offline-text' if mode == 'model-race' else mode,
                                 v1_slots=corpus.protocol == 'v1')
         summary = scored['summary']
         rounds.append(dict(repeat=index + 1, successes=summary['successes'], exact=summary['exact']))
@@ -123,6 +124,7 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
         critical_details=dict(checks), by_category=dict(categories), rounds=rounds)
     if corpus.durations:
         summary['by_duration'] = _durations(trials)
+    if corpus.protocol == 'human-v1':
         field = 'by_voice' if corpus.context.get('track') == 'generated' else 'by_speaker'
         summary[field] = _speakers(trials, corpus, mode)
     if timed:
@@ -188,6 +190,8 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     apps = [score_app(app, corpus, mode, repeats, judged, timed) for app in data['reports']]
     complete = all(a['summary']['successes'] == a['summary']['planned'] for a in apps)
     files = ['bench.py', 'reports.py', 'suite.py', 'diagnostics.py', 'study.py']
+    if mode == 'model-race':
+        files.extend(['model_contract.py', 'model_scores.py'])
     if corpus.protocol == 'developer-v1':
         files.append('critical.py')
     if corpus.protocol == 'human-v1':
@@ -202,6 +206,9 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
                   source_sha256={f: hashlib.sha256((SOURCE / f).read_bytes()).hexdigest()
                                  for f in files},
                   input_sha256=hashlib.sha256(raw).hexdigest(), complete=complete, reports=apps)
+    if mode == 'model-race':
+        import model_scores
+        model_scores.enrich(result, data, corpus)
     if corpus.context:
         result['speech'] = corpus.context
     if mode == 'native-key-event' and data.get('warmup') == 'detail-v1/en-us-invite-0':

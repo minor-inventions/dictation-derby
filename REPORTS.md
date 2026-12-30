@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.7
+# Raw report format · Derby 0.8
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -76,8 +76,9 @@ model, settings and conversion steps separately.
 | `native-key-event` | v1, developer-v1, human-v1 | `first_ms`, `wait_ms` | Yes |
 | `native-simulation` | v1, developer-v1, human-v1 | `first_ms`, `wait_ms` | No |
 | `offline-text` | All | Timing ignored | No |
+| `model-race` | v1, developer-v1, human-v1 | Model clocks below | No |
 
-Timing fields for observed trials are numbers from 0 through 10,000 ms,
+Timing fields for app trials are numbers from 0 through 10,000 ms,
 the v1 observation deadline. First text cannot follow the final revision.
 Keep all modes separate. Only compare runs with the same corpus and scorer.
 
@@ -152,3 +153,22 @@ category and clip IDs. HTML uses ordinal labels for human data. Both show
 only narrow automatic checks for annotated personal corrections and
 negations. See [scenario rules](SCENARIOS.md). A single personal speaker
 never produces a multi-speaker confidence interval, regardless of repeats.
+
+## Direct model runs
+
+A [model race](MODELS.md) uses numbered rounds even for a single pass.
+The `model_race` object identifies the provider (`local` or `livekit`) and
+`timeout_seconds`. Each `app` contains the model ID as `name`, its
+`processing` method (`local` or `cloud`) and `usd_per_minute` (null when
+unknown). Configuration commands and credentials are excluded.
+
+Successful trials contain `text` and `elapsed_ms`. LiveKit trials also
+require `first_text_ms` and `finalize_ms`. Both are bounded by elapsed
+time. Errors and timeouts contain only ID, repeat and status. Timed app
+editing is unavailable. Complete successful races support blind
+sendability review.
+
+Scored JSON includes `summary.model` with coverage, failure rate,
+successful and attempted audio seconds, script alignment, timing medians,
+real-time factor and estimates. The standard `wer_on_success` measures
+target WER. Raw transcripts stay out of scored reports.

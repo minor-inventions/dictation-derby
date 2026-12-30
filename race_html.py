@@ -5,6 +5,7 @@ import os
 import sys
 
 import comparison
+import model_scores
 import study
 
 # Never embed score objects, raw metadata, or trial text in the document.
@@ -16,7 +17,7 @@ SUITES = {
 MODES = {
     'native-key-event': 'Mac dictation', 'live-stop-request': 'Live hooks',
     'offline-text': 'Offline text', 'native-simulation': 'Simulation',
-    'fixture-launch': 'Scripted demo',
+    'fixture-launch': 'Scripted demo', 'model-race': 'Model race',
 }
 STYLE = """
 *{box-sizing:border-box}
@@ -100,6 +101,53 @@ def _table(caption, columns, rows):
             f'<tbody>{"".join(body)}</tbody></table></div>')
 
 
+def _models(entries):
+    quality, performance = [], []
+    providers = {e['summary']['model']['provider'] for e in entries}
+    streams = 'livekit' in providers
+    timing_note = 'File timing includes process startup.' if 'local' in providers else ''
+    if streams:
+        timing_note += (' Stream timing includes paced input. First text is measured from stream start. '
+                        'Finalization begins at end of input.')
+    for entry in entries:
+        name = _label(entry['app']['name'])
+        s = entry['summary']
+        m, d = s['model'], s['critical_details']
+        details = (f"{d.get('match', 0)} matched<small>{d.get('mismatch', 0)} wrong · "
+                   f"{d.get('review', 0)} to review</small>") if d else '—'
+        exact = (f"{_percent(s['exact_per_attempt'])}<small>{s['exact']}/{s['attempts']}</small>"
+                 if s['attempts'] else 'No attempts')
+        quality.append((name, [
+            f"{s['successes']}/{s['planned']}<small>{_percent(m['coverage'])}</small>",
+            f"{_percent(m['failure_rate'])}<small>{s['errors']} errors · {s['timeouts']} timeouts</small>",
+            _percent(m['script_wer_on_success']), _percent(s['wer_on_success']),
+            exact, details]))
+        times = [model_scores.milliseconds(m[k + '_p50']) for k in model_scores.TIMINGS
+                 if k == 'elapsed_ms' or streams]
+        performance.append((name, [model_scores.PROVIDERS[m['provider']], *times,
+                                   model_scores.factor(m['real_time_factor']),
+                                   model_scores.amount(m['estimated_usd_per_hour']),
+                                   model_scores.amount(m['estimated_cost_usd'])]))
+    columns = ['Model', 'Input', 'Elapsed p50']
+    if streams:
+        columns.extend(['First text p50', 'Finalization p50'])
+    columns.extend(['Real-time factor', 'USD/hour', 'USD for attempts'])
+    return ('<section><h2>Model leaderboard</h2>'
+            '<p class="note">Coverage counts successes out of scheduled trials. Failure and exact rates use '
+            'attempts. Word error rates (WER) use successes. Script WER checks the synthesis script '
+            'when available. Target WER and exact matches check the intended final text.</p>'
+            + _table('Model accuracy and reliability',
+                     ['Model', 'Coverage', 'Failed', 'Script WER', 'Target WER', 'Exact', 'Critical details'],
+                     quality)
+            + '</section><section><h2>Timing and estimated cost</h2>'
+            '<p class="note">Timing uses successful trials. Real-time factor divides total elapsed time by '
+            f'audio duration. {timing_note}</p>'
+            + _table('Model timing and estimated cost', columns, performance)
+            + '<p class="note">Hourly estimates use 60 minutes of audio. Estimates for attempts use '
+            'the full duration of every attempted clip, including failures. Actual bills may differ. '
+            'A dash means unavailable.</p></section>')
+
+
 def _card(entry):
     app, s = entry['app'], entry['summary']
     meta = []
@@ -171,8 +219,9 @@ def _intervals(scores):
                 interval += '<small>Inconclusive</small>'
             rows.append((_label(pair['candidate']), [name, f'{metric["delta"]:+.2f} {unit}', interval]))
     group = study.group_unit(scores['protocol'], scores.get('speech', {}))
+    subject = 'model' if scores['mode'] == 'model-race' else 'app'
     return ('<section><h2>Paired differences</h2>'
-            f'<p class="note">Each app minus {_label(scores["paired"][0]["baseline"])}. '
+            f'<p class="note">Each {subject} minus {_label(scores["paired"][0]["baseline"])}. '
             'Positive percentage points (pp) favor the candidate. Negative times favor the candidate. '
             f'Exploratory bootstrap intervals keep rounds together in {_count(scores["paired"][0]["units"], group)}.</p>'
             + _table('Paired estimates', ['Candidate', 'Measure', 'Difference', '95% interval'], rows)
@@ -206,7 +255,7 @@ def _categories(pair, label):
             + _table('Head-to-head results by category', columns, rows) + '</section>')
 
 
-def _category_summary(entries, label):
+def _category_summary(entries, label, subject):
     # Solo, scripted or incomplete runs still have useful category diagnostics.
     rows = []
     for entry in entries:
@@ -223,7 +272,7 @@ def _category_summary(entries, label):
         return ''
     measure = 'Detail matches' if 'by_kind' in entries[0]['summary'] else 'Exact'
     return ('<section><h2>Categories</h2>' +
-            _table('Category results', ['Category', 'App', 'Successful', measure], rows) + '</section>')
+            _table('Category results', ['Category', subject, 'Successful', measure], rows) + '</section>')
 
 
 def _cell(entry, i):
@@ -243,13 +292,19 @@ def _cell(entry, i):
                       'sendable': '<small>Sendable</small>'}[trial['judgment']])
     if 'wait_ms' in trial:
         parts.append(f'<small>{trial["wait_ms"]:.1f} ms</small>')
+    if 'elapsed_ms' in trial:
+        parts.append(f'<small>Elapsed {model_scores.milliseconds(trial["elapsed_ms"])}</small>')
+        if 'finalize_ms' in trial:
+            parts.append(f'<small>Finalization {model_scores.milliseconds(trial["finalize_ms"])}</small>')
     return ''.join(parts)
 
 
 def _clips(entries, rounds, human, pair, category):
     size = len(entries[0]['trials']) // rounds
     output = ['<section><h2>Clip results</h2><p class="note">Edits count character changes. '
-              'Times show final wait. Critical checks cover selected details only.</p>']
+              'Critical checks cover selected details only.'
+              + (' Times show final wait.' if any('wait_ms' in t for e in entries for t in e['trials']) else '')
+              + '</p>']
     columns = ['Clip'] + [_label(e['app']['name']) for e in entries]
     show_outcome = len(entries) == 2 and pair and pair['complete'] and not pair['scripted']
     if show_outcome:
@@ -292,7 +347,9 @@ def render(scores: dict, pairs: list) -> str:
     track = scores.get('speech', {}).get('track')
     title = {'generated': 'Generated speech', 'community': 'Community recordings'}.get(track, SUITES[protocol])
     selection = scores.get('selection') is True
-    count_label = 'Baseline and candidate' if selection else _count(len(entries), 'app')
+    models = mode == 'model-race'
+    subject = 'model' if models else 'app'
+    count_label = 'Baseline and candidate' if selection else _count(len(entries), subject)
     state = 'Complete' if complete else 'Incomplete'
     pacing = ' · Race' if scores.get('race') is True else ''
     parts = [f"""<!doctype html>
@@ -319,27 +376,36 @@ def render(scores: dict, pairs: list) -> str:
     if not complete:
         parts.append('<p class="notice error"><b>Incomplete run.</b> Some trials failed or never started. '
                      'Head-to-head comparisons are withheld.</p>')
+    if models:
+        parts.append(_models(entries))
+        parts.append('<details><summary>More model diagnostics</summary>')
     parts.append('<section><h2>Run summary</h2>'
                  '<p class="note">Exact matches include punctuation and spacing and use all attempts. '
                  'Word error rates and median times use successful trials. A dash means unavailable.</p>'
                  '<div class="cards">')
     parts.extend(_card(entry) for entry in entries)
     parts.append('</div></section>')
+    if models:
+        parts.append('</details>')
 
     field, unit = ('by_voice', 'Voice') if track == 'generated' else ('by_speaker', 'Speaker')
     rows = []
+    fields = {'first_ms_p50': 'First text p50', 'wait_ms_p50': 'Final text p50'}
+    if models:
+        fields = {'elapsed_ms_p50': 'Elapsed p50'}
+        if any(e['summary']['model']['provider'] == 'livekit' for e in entries):
+            fields.update(first_text_ms_p50='First text p50', finalize_ms_p50='Finalization p50')
     for entry in entries:
         for i, group in enumerate(entry['summary'].get(field, []), 1):
-            times = [f'{group[key]:.1f} ms' if key in group else '—'
-                     for key in ('first_ms_p50', 'wait_ms_p50')]
+            times = [model_scores.milliseconds(group.get(key)) for key in fields]
             rows.append((f'{unit} {i}', [_label(entry['app']['name']),
                          f"{group['successes']}/{group['planned']}", _percent(group['exact_per_attempt']),
                          _percent(group['wer_on_success']), *times]))
     if rows:
         heading = f'By {unit.lower()}'
         parts.append(f'<section><h2>{heading}</h2>'
-                     + _table(heading, [unit, 'App', 'Successful', 'Exact', 'Word error',
-                                        'First text p50', 'Final text p50'], rows) + '</section>')
+                     + _table(heading, [unit, subject.title(), 'Successful', 'Exact', 'Word error',
+                                        *fields.values()], rows) + '</section>')
 
     groups = {key: i for i, key in enumerate(entries[0]['summary'].get('by_category', {}), 1)}
 
@@ -349,7 +415,7 @@ def render(scores: dict, pairs: list) -> str:
     if complete and not scripted and pairs:
         parts.extend(_categories(pair, category) for pair in pairs)
     else:
-        parts.append(_category_summary(entries, category))
+        parts.append(_category_summary(entries, category, subject.title()))
     if complete and not scripted and scores.get('paired'):
         parts.append(_intervals(scores))
     parts.append(_clips(entries, rounds, human, pairs[0] if pairs else None, category))
@@ -359,7 +425,7 @@ def render(scores: dict, pairs: list) -> str:
     parts.append(f"""</main><footer>
 <p><strong>{protocol}</strong> · {mode} · {escape(scores["diagnostics"])}</p>
 <p>Manifest SHA-256 &nbsp;<code>{escape(scores["manifest"])}</code></p>
-<p>These results describe this sample only. Check app labels and versions before sharing.</p>
+<p>These results describe this sample only. Check {subject} labels and versions before sharing.</p>
 </footer></body></html>""")
     return '\n'.join(parts)
 
@@ -386,4 +452,4 @@ def save(path, page):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, 'xb', opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
         out.write(data)
-    print(f'Saved {path}. Check app labels before sharing.', file=sys.stderr)
+    print(f'Saved {path}. Check labels before sharing.', file=sys.stderr)
