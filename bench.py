@@ -33,14 +33,34 @@ def clip(row, root=ROOT):
 
 
 def edits(target, text):
-    previous = list(range(len(text) + 1))
-    for i, a in enumerate(target, 1):
-        current = [i]
-        for j, b in enumerate(text, 1):
-            current.append(min(previous[j] + 1, current[-1] + 1,
-                               previous[j-1] + (a != b)))
-        previous = current
-    return previous[-1]
+    """Exact Unicode Levenshtein distance using Myers' bit-vector algorithm.
+
+    Long dictations need thousands of columns. A Python integer stores the
+    vertical cost differences for a whole column, one bit per code point.
+    """
+    if target == text:
+        return 0
+    if len(text) < len(target):
+        target, text = text, target
+    if not target:
+        return len(text)
+    matches = {}
+    for i, char in enumerate(target):
+        matches[char] = matches.get(char, 0) | (1 << i)
+    distance = len(target)
+    last = 1 << (distance - 1)
+    positive, negative = -1, 0
+    for char in text:
+        equal = matches.get(char, 0)
+        vertical = equal | negative
+        horizontal = (((equal & positive) + positive) ^ positive) | equal
+        up = negative | ~(horizontal | positive)
+        down = positive & horizontal
+        distance += bool(up & last) - bool(down & last)
+        up = (up << 1) | 1
+        positive = (down << 1) | ~(vertical | up)
+        negative = up & vertical
+    return distance
 
 
 class Editor:

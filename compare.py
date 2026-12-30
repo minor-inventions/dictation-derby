@@ -57,6 +57,7 @@ if __name__ == '__main__':
     parser.add_argument('--baseline-app', help='exact app name in the baseline report')
     parser.add_argument('--candidate-app', help='exact app name in the candidate report')
     parser.add_argument('--human-dir', type=Path, help='local human-v1 directory for both runs')
+    parser.add_argument('--noise-dir', type=Path, help='verify the candidate against a derived noise suite')
     output_format = parser.add_mutually_exclusive_group()
     output_format.add_argument('--json', action='store_true', help='emit structured per-trial comparisons')
     output_format.add_argument('--html', type=Path, metavar='FILE', help='save a new offline comparison page')
@@ -68,13 +69,13 @@ if __name__ == '__main__':
         # selection or output format opts in to the general comparison format.
         data = reports.loads(before)
         legacy = (isinstance(data, dict) and data.get('protocol') == 'detail-v1'
-                  and all(v is None for v in (args.baseline_app, args.candidate_app, args.human_dir))
+                  and all(v is None for v in (args.baseline_app, args.candidate_app, args.human_dir, args.noise_dir))
                   and not args.json and args.html is None)
         if legacy:
             output = compare(before, after, args.scorer)
         else:
             output, entries = comparison.selected(before, after, args.baseline_app, args.candidate_app,
-                                                  args.human_dir, args.scorer)
+                                                  args.human_dir, args.scorer, args.noise_dir)
     except comparison.ComparisonError as exc:
         parser.error(str(exc))
     except (KeyError, TypeError, ValueError, OSError, OverflowError, AttributeError):

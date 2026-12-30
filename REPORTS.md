@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.5
+# Raw report format · Derby 0.6
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -112,3 +112,28 @@ The CLI associates the labels with the app names in the report. Private
 labels stay out of diagnostics, comparisons and HTML. A comparison warns
 when recorded conditions differ. Missing settings cannot be inferred.
 See [comparison semantics](COMPARE.md) and [HTML sharing](HTML.md).
+
+## Personal sessions and long recordings
+
+Both personal suites use `protocol: "human-v1"` and the existing live
+permission check. The CLI adds `personal_suite` with a fixed alias,
+`personal` or `personal-holdout`, so subsequent commands can find the
+default local directory. The report cannot supply an arbitrary path.
+For custom storage, pass `--human-dir DIR` explicitly. Each personal
+manifest identifies one speaker, one prompt split and unique scenario
+IDs from the pinned library. Checks use only verified local metadata.
+
+Human reports derive `audio_seconds` from decoded WAV frames. The
+`by_duration` summary groups attempts by actual clip length. Short means
+under 30 seconds and long means 30 through 120 seconds. Scheduled seconds
+include every round, even on a failure. Each bucket reports planned,
+successful and exact counts and word error on successful observations.
+A prompt inviting a minute of speech can still produce a short recording.
+Playback duration is separate from observed post-stop latency.
+
+Scores identify personal and expanded read-speech sets in `speech.track`
+and `speech.split`. A variant also has `speech.condition`. JSON retains
+category and clip IDs. HTML uses ordinal labels for human data. Both show
+only narrow automatic checks for annotated personal corrections and
+negations. See [scenario rules](SCENARIOS.md). A single personal speaker
+never produces a multi-speaker confidence interval, regardless of repeats.

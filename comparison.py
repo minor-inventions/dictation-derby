@@ -2,6 +2,7 @@
 from collections import defaultdict
 import hashlib
 
+import conditions
 import details
 import diagnostics
 import reports
@@ -23,6 +24,7 @@ class _Run:
         self.version = version
         self.repeats = data.get('repeats', 1)
         self.scores = scores
+        self.speech = scores.get('speech', {}) if scores else {}
         if 'warmup' in data:
             reports.require_string(data['warmup'], 'warmup')
         if self.protocol != 'human-v1' and human_dir is not None:
@@ -32,6 +34,7 @@ class _Run:
             reports.validate(data, self.protocol, details.MANIFEST, [c['id'] for c in self.clips])
         elif scores is None:
             self.corpus = suite.checked(data, human_dir)
+            self.speech = self.corpus.context
             if (suite.extended(data) or 'judgment_seed' in data) and version != diagnostics.VERSION:
                 raise ComparisonError('Study reports require diagnostics-v2.')
         # Only the in-process report renderer passes freshly computed scores.
@@ -182,29 +185,44 @@ def _pair(left, right, base, candidate):
             for field in ('wait_ms', 'first_ms'):
                 deltas['mean_' + field] = sum(t['candidate'][field] - t['baseline'][field]
                                               for t in trials) / len(trials)
-    return dict(protocol=left.protocol, manifest=data['manifest'], mode=data['mode'],
+    return dict(protocol=left.protocol, manifest=data['manifest'], mode=data['mode'], speech=left.speech,
                 diagnostics=left.version, repeats=left.repeats, scripted=scripted,
                 baseline=_info(left, base), candidate=_info(right, candidate), complete=complete,
                 warnings=warnings, totals=totals, by_category=dict(categories), deltas=deltas, trials=trials)
 
 
 def between(before, after, baseline_app=None, candidate_app=None, human_dir=None,
-            version=diagnostics.VERSION):
+            version=diagnostics.VERSION, noise_dir=None):
     """Rescore two raw inputs, selecting one app on each side by exact name."""
-    return selected(before, after, baseline_app, candidate_app, human_dir, version)[0]
+    return selected(before, after, baseline_app, candidate_app, human_dir, version, noise_dir)[0]
 
 
-def selected(before, after, baseline_app, candidate_app, human_dir, version):
+def selected(before, after, baseline_app, candidate_app, human_dir, version, noise_dir=None):
     """Return the comparison and its two scored entries for presentation."""
     left = _Run(before, human_dir, version)
-    right = left if before == after else _Run(after, human_dir, version)
-    for key in ('protocol', 'manifest', 'mode', 'repeats', 'warmup'):
+    if noise_dir is not None:
+        if left.protocol != 'human-v1':
+            raise ComparisonError('--noise-dir requires a human or personal baseline.')
+        right = _Run(after, noise_dir, version)
+    else:
+        right = left if before == after else _Run(after, human_dir, version)
+        if left.data['manifest'] != right.data['manifest']:
+            raise ComparisonError('Cannot pair inputs with different manifest values.')
+    for key in ('protocol', 'mode', 'repeats', 'warmup'):
         default = 1 if key == 'repeats' else None
         if left.data.get(key, default) != right.data.get(key, default):
             raise ComparisonError(f'Cannot pair inputs with different {key} values.')
     base = left.select(baseline_app, 'baseline')
     candidate = right.select(candidate_app, 'candidate')
     result = _pair(left, right, base, candidate)
+    if noise_dir is not None:
+        if base['app'] != candidate['app']:
+            raise ComparisonError('A noise comparison requires the same app, version and processing mode.')
+        try:
+            spec = conditions.verify_pair(left.corpus, right.corpus)
+        except ValueError as exc:
+            raise ComparisonError('Expected the clean source and its exact noise variant.') from exc
+        result['noise_test'] = dict(condition=spec, candidate_manifest=right.corpus.manifest)
     if result['complete'] and not result['scripted'] and left.protocol != 'detail-v1':
         # Resample the same clips/speakers, never individual repeats. Only
         # compare exact text and native waits, independent of review metadata.
@@ -226,6 +244,21 @@ def within(raw, human_dir=None, version=diagnostics.VERSION, *, scores=None):
     return [_pair(run, run, baseline, run.score(i)) for i in range(1, len(run.data['reports']))]
 
 
+def speech_label(data):
+    speech = data.get('speech', {})
+    parts = []
+    if speech.get('track'):
+        title = 'Personal dictation' if speech['track'] == 'personal' else 'LibriSpeech read speech'
+        parts.append(title + ' · ' + speech['split'])
+    condition = speech.get('condition')
+    if 'noise_test' in data:
+        parts.append('Clean baseline vs noisy candidate')
+        condition = data['noise_test']['condition']
+    if condition:
+        parts.append(f"{condition['kind']} noise · {condition['snr_db']} dB SNR · seed {condition['seed']}")
+    return ' · '.join(parts)
+
+
 def render(pair, estimates=None):
     """Compact terminal summary. The JSON representation retains every observation."""
     def label(app):
@@ -233,18 +266,22 @@ def render(pair, estimates=None):
 
     human = pair['protocol'] == 'human-v1'
 
+    checks = not human or any(t[side]['detail'] for t in pair['trials'] for side in ('baseline', 'candidate'))
+
     def counts(c):
         outcomes = f"{c['wins']} wins, {c['losses']} losses, {c['ties']} ties, {c['failures']} failures"
-        if human:
+        if not checks:
             return outcomes
         return outcomes + (f" · {c['regressions']} regressions, {c['recoveries']} recoveries, "
                            f"{c['reviews']} to review")
 
     lines = [f"{label(pair['candidate'])} vs {label(pair['baseline'])} · {pair['protocol']} · {pair['mode']}"]
+    if speech_label(pair):
+        lines.append('  ' + speech_label(pair))
     lines.extend('  ' + warning for warning in pair['warnings'])
     if pair['scripted']:
         return '\n'.join(lines)
-    lines.append('  Exact text · no automated critical checks' if human else '  Exact text · critical details')
+    lines.append('  Exact text · no automated critical checks' if not checks else '  Exact text · critical details')
     lines.append('  All  ' + counts(pair['totals']))
     if len(pair['by_category']) > 1:
         for name, count in list(pair['by_category'].items())[:16]:

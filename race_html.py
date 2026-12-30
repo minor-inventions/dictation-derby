@@ -4,6 +4,8 @@ from html import escape
 import os
 import sys
 
+import comparison
+
 # Never embed score objects, raw metadata, or trial text in the document.
 # Values from reports go only into escaped text nodes or numeric formats.
 SUITES = {
@@ -131,6 +133,10 @@ def _card(entry):
     if checks:
         output.append(f'<p class="sub"><b>Critical details</b><br>{checks.get("match", 0):d} matched · '
                       f'{checks.get("mismatch", 0):d} wrong · {checks.get("review", 0):d} to review</p>')
+    for bucket, d in s.get('by_duration', {}).items():
+        length = '30–120 s' if bucket == 'long' else 'Under 30 s'
+        output.append(f'<p class="sub"><b>{length}</b> · {d["successes"]:d}/{d["planned"]:d} successful'
+                      f' · {d["exact"]:d} exact · {_percent(d["wer_on_success"])} word error rate</p>')
     if 'judgments' in s:
         votes = s['judgments']
         output.append(f'<p><b>Blind review</b><br>{votes["sendable"]:d} sendable · '
@@ -175,8 +181,9 @@ def _intervals(scores):
 def _categories(pair, label):
     keys = ['wins', 'losses', 'ties']
     columns = ['Category', 'Wins', 'Losses', 'Ties']
-    note = 'Human speech has no automatic critical-detail checks.'
-    if pair['protocol'] != 'human-v1':
+    note = 'No automatic critical-detail checks for these clips.'
+    if pair['protocol'] != 'human-v1' or any(
+            t[side]['detail'] for t in pair['trials'] for side in ('baseline', 'candidate')):
         keys.extend(['regressions', 'recoveries', 'reviews'])
         columns.extend(['Details lost', 'Recovered', 'To review'])
         note = ('Details lost or recovered count changes between a match and a mismatch. '
@@ -255,6 +262,8 @@ def _clips(entries, rounds, human, pair, category):
             key = pair['trials'][i]['category'] if pair else trial.get('category')
             if key and (human or key != 'v1'):
                 name += f'<br><small>{category(key)}</small>'
+            if 'audio_seconds' in trial:
+                name += f'<br><small>{trial["audio_seconds"]:.1f} s</small>'
             values = [_cell(entry, i) for entry in entries]
             if show_outcome:
                 result = pair['trials'][i]
@@ -295,6 +304,9 @@ def render(scores: dict, pairs: list) -> str:
 <p>{count_label} &nbsp;·&nbsp; {_count(size, "clip")} × {_count(rounds, "round")}
 &nbsp;·&nbsp; {_count(size * rounds * len(entries), "scheduled trial")}</p>
 </div></header><main>"""]
+    speech = comparison.speech_label(scores)
+    if speech:
+        parts.append(f'<p class="notice delta">{escape(speech)}</p>')
     if scripted:
         parts.append('<p class="notice"><b>Scripted results.</b> These trials test the harness only. '
                      'Do not use them to compare products.</p>')
@@ -324,6 +336,9 @@ def render(scores: dict, pairs: list) -> str:
     if complete and not scripted and scores.get('paired'):
         parts.append(_intervals(scores))
     parts.append(_clips(entries, rounds, human, pairs[0] if pairs else None, category))
+    if 'noise_test' in scores:
+        digest = scores['noise_test']['candidate_manifest']
+        parts.append(f'<p class="note">Noise variant SHA-256 <code>{escape(digest)}</code></p>')
     parts.append(f"""</main><footer>
 <p><strong>{protocol}</strong> · {mode} · {escape(scores["diagnostics"])}</p>
 <p>Manifest SHA-256 &nbsp;<code>{escape(scores["manifest"])}</code></p>
@@ -335,7 +350,9 @@ def render(scores: dict, pairs: list) -> str:
 def comparison_page(pair, entries):
     """Disambiguate two versions even when both apps have identical names."""
     scores = {k: pair[k] for k in ('mode', 'protocol', 'manifest', 'diagnostics', 'repeats', 'complete')}
-    scores.update(selection=True, reports=[])
+    scores.update(selection=True, reports=[], speech=pair.get('speech', {}))
+    if 'noise_test' in pair:
+        scores['noise_test'] = pair['noise_test']
     display = dict(pair)
     for side, entry in zip(('baseline', 'candidate'), entries):
         label = side.title() + ' · ' + entry['app']['name']

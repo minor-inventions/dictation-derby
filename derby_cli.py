@@ -155,6 +155,8 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, h
     else:
         mode = scores['mode']
         print(f"{scores['protocol']} · {mode} · {scores['diagnostics']}")
+        if comparison.speech_label(scores):
+            print(comparison.speech_label(scores))
         if mode in ('fixture-launch', 'native-simulation'):
             print('Scripted checks only. No product measurements.')
         if 'repeats' in scores:
@@ -173,6 +175,12 @@ def summarize(raw, as_json=False, version=diagnostics.VERSION, human_dir=None, h
                 rate = f'{wer:.1%}' if wer is not None else 'undefined'
                 print(f"  {s['character_edits_on_success']} character edits  ·  "
                       f"{rate} word error rate on successes")
+            for bucket, metrics in s.get('by_duration', {}).items():
+                length = '30–120 s' if bucket == 'long' else 'Under 30 s'
+                wer = metrics['wer_on_success']
+                rate = f'{wer:.1%}' if wer is not None else 'undefined'
+                print(f"  {length} · {metrics['successes']}/{metrics['planned']} successful"
+                      f" · {metrics['exact']} exact · {rate} word error rate on successes")
             if s.get('critical_details'):
                 c = s['critical_details']
                 print(f"  Details  {c.get('match', 0)} matched  ·  {c.get('mismatch', 0)} wrong"
@@ -221,13 +229,14 @@ def run(args):
             raise ValueError('Choose positional IDs or --apps, not both.')
         args.apps = ','.join(args.ids)
     if race or args.command == 'run':
-        if args.suite == 'human-v1' and not args.simulate and not args.allow_human_audio:
+        speech = args.suite == 'human-v1' or args.suite in suite.PERSONAL
+        if speech and not args.simulate and not args.allow_human_audio:
             raise ValueError('Live apps may transmit recordings. Confirm permission for every app '
                              'and provider before adding --allow-human-audio.')
-        if args.suite != 'human-v1' and (human_dir or args.allow_human_audio):
-            raise ValueError('Human audio options require --suite human-v1.')
+        if not speech and (human_dir or args.allow_human_audio):
+            raise ValueError('Human audio options require a human or personal suite.')
         if race or args.suite != 'v1' or args.repeats > 1:
-            corpus = suite.load(args.suite, human_dir)
+            corpus = suite.for_run(args.suite, human_dir)
     demo = args.command == 'demo'
     calibration = args.command == 'calibrate'
     record = None
@@ -281,6 +290,10 @@ def run(args):
                 status, raw = native(binary, mode, apps)
             if not raw:
                 return status or 2
+            if corpus and args.suite in suite.PERSONAL:
+                data = reports.loads(raw)
+                data['personal_suite'] = args.suite
+                raw = json.dumps(data, indent=2, allow_nan=False).encode()
             if record is not None:
                 raw = provenance.attach(raw, record)
             out.write(raw)
@@ -294,11 +307,14 @@ def run(args):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    tools = {'import-human': 'prepare a private human-v1 suite from local files',
+    tools = {'record': 'create a private personal suite from guided recordings',
+             'scenarios': 'browse the development or held-out recording prompts',
+             'noise': 'create a reproducible noisy copy of a local human suite',
+             'import-human': 'prepare a private human-v1 suite from local files',
              'validate': 'check a raw report', 'review': 'time edits or judge sendability blind',
              'compare': 'compare a baseline and candidate from two saved runs'}
     if argv and argv[0] in tools:
-        script = 'human' if argv[0] == 'import-human' else argv[0]
+        script = {'import-human': 'human', 'noise': 'conditions'}.get(argv[0], argv[0])
         return subprocess.call([sys.executable, str(ROOT / (script + '.py')), *argv[1:]])
     parser = argparse.ArgumentParser(prog='derby', description=__doc__)
     parser.add_argument('--version', action='version', version=f'Dictation Derby {provenance.VERSION}')
@@ -322,7 +338,7 @@ def main(argv=None):
             cmd.add_argument('-o', '--output', type=Path, help='new private raw report file')
         if name in ('run', 'race'):
             cmd.add_argument('--settings', type=Path, help='record private model and environment labels from JSON')
-            cmd.add_argument('--suite', choices=suite.NAMES, default='v1')
+            cmd.add_argument('--suite', choices=(*suite.NAMES, *suite.PERSONAL), default='v1')
             cmd.add_argument('--repeats', type=int, choices=range(1, suite.MAX_REPEATS + 1), default=1)
             cmd.add_argument('--human-dir', type=Path, help='local human-v1 directory')
             cmd.add_argument('--allow-human-audio', action='store_true',

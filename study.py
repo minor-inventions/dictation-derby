@@ -12,6 +12,27 @@ DRAWS = 2000
 SEED = 4104
 
 
+def _durations(trials):
+    """Bucket by decoded audio length, independent of prompt names and retries."""
+    groups = {}
+    for t in trials:
+        key = 'long' if t['audio_seconds'] >= 30 else 'short'
+        counts = groups.setdefault(key, dict(planned=0, successes=0, exact=0, audio_seconds=0,
+                                              reference_words=0, word_errors=0))
+        counts['planned'] += 1
+        counts['audio_seconds'] += t['audio_seconds']
+        if t['status'] == 'ok':
+            counts['successes'] += 1
+            counts['exact'] += int(t['exact'])
+            counts['reference_words'] += t['alignment']['reference_words']
+            counts['word_errors'] += t['alignment']['errors']
+    for counts in groups.values():
+        words = counts['reference_words']
+        counts['wer_on_success'] = counts['word_errors'] / words if words else None
+        counts['audio_seconds'] = round(counts['audio_seconds'], 3)
+    return groups
+
+
 def score_app(entry, corpus, mode, repeats, judged, timed):
     targets = corpus.targets
     size = len(targets)
@@ -34,6 +55,8 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
             trials.append(trial)
             trial['repeat'] = index + 1
             trial['category'] = clip.get('category', 'v1')
+            if corpus.durations:
+                trial['audio_seconds'] = corpus.durations[clip['id']]
             category = categories[trial['category']]
             category['planned'] += 1
             if trial['status'] != 'ok':
@@ -44,6 +67,10 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
             if corpus.protocol == 'developer-v1':
                 import critical
                 verdict = critical.evaluate(clip, observed[position]['text'])
+            elif corpus.scenarios:
+                import scenarios
+                verdict = scenarios.evaluate(corpus.scenarios[clip['id']], clip['target'],
+                                             observed[position]['text'])
             else:
                 verdict = summary['details'].get(clip['id'])
             if verdict:
@@ -65,6 +92,8 @@ def score_app(entry, corpus, mode, repeats, judged, timed):
         alignment_on_success=dict(alignment) if counts['successes'] else None,
         wer_on_success=alignment['errors'] / words if words else None,
         critical_details=dict(checks), by_category=dict(categories), rounds=rounds)
+    if corpus.durations:
+        summary['by_duration'] = _durations(trials)
     if timed:
         summary['wait_and_edit_minutes_per_100'] = sum(
             t['wait_ms'] + t['edit_ms'] for t in trials) / len(trials) / 600
@@ -130,12 +159,18 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     files = ['bench.py', 'reports.py', 'suite.py', 'diagnostics.py', 'study.py']
     if corpus.protocol == 'developer-v1':
         files.append('critical.py')
+    if corpus.protocol == 'human-v1':
+        files.extend(['human.py', 'conditions.py'])
+    if corpus.scenarios:
+        files.extend(['scenarios.py', 'scenarios-v1.json'])
     result = dict(protocol=corpus.protocol, manifest=corpus.manifest, repeats=repeats,
                   diagnostics=version, scoring='study-v1', mode=mode, platform=data['platform'],
                   unicode_version=unicodedata.unidata_version,
                   source_sha256={f: hashlib.sha256((suite.ROOT / f).read_bytes()).hexdigest()
                                  for f in files},
                   input_sha256=hashlib.sha256(raw).hexdigest(), complete=complete, reports=apps)
+    if corpus.context:
+        result['speech'] = corpus.context
     if mode == 'native-key-event' and data.get('warmup') == 'detail-v1/en-us-invite-0':
         result['warmup'] = data['warmup']
     if complete and mode != 'native-simulation' and len(apps) > 1:

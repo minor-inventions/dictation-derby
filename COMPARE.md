@@ -1,4 +1,4 @@
-# Compare apps and builds · Derby 0.5
+# Compare apps and builds · Derby 0.6
 
 Use two raw Derby reports to find changes between builds. Use one report
 to compare apps tested in the same session. Both paths rescore the original
@@ -31,6 +31,12 @@ two separate multi-app sessions.
 For `human-v1`, pass `--human-dir DIR` when the matching suite is outside
 the default location. Both reports must use the same imported manifest and
 local WAVs. Keep the corpus even after collecting the reports.
+
+For a [noise test](CONDITIONS.md), supply the clean directory with
+`--human-dir` and its exact variant with `--noise-dir`. This is the only
+exception to identical audio. Derby checks the same app name, version and
+processing labels, reconstructs every mixed WAV and checks all metadata.
+Keep model settings and environment fixed as well.
 
 For the original two single-app `detail-v1` files, the default command
 retains the [contrast-pair JSON](DETAILS.md#compare-two-runs), including
@@ -67,7 +73,8 @@ first in the terminal. Wins, losses and changes refer to the candidate.
 Exact text and critical details answer different questions. Two drafts
 can both need editing while only one preserves a file path. That counts as
 a tie on exact text and a change on the detail check. These checks cover
-the annotated spans in the synthetic suites. For human speech, use the
+the annotated spans in synthetic suites and specific [personal corrections
+and negations](SCENARIOS.md). For other human speech, use the
 [blind review](STUDY.md#blind-review) to judge consequential errors.
 
 The terminal shows up to 16 categories and eight changed, failed or

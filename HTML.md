@@ -56,7 +56,9 @@ The page includes app names, versions, known processing modes, suite and
 scorer identifiers, the manifest digest, and individual trial metrics.
 Bundled suites use public clip and category labels. For human suites, clip
 numbers follow manifest order and group numbers follow the order in which
-categories first appear. Speaker and category names stay private.
+categories first appear. Speaker and category names stay private. The page shows clip duration,
+the development or holdout label, and synthetic noise settings when used.
+Personal scenario IDs and reference text stay out of the page.
 
 Audio, transcripts, references, commands, platform strings, failure messages
 and settings are omitted. Inspect the app labels, versions and results before

@@ -47,6 +47,8 @@ def words(text, version=VERSION):
 
 def alignment(ref, hyp):
     """Minimum word edit distance, preferring the diagonal then deletion on ties."""
+    if ref == hyp:
+        return dict(reference_words=len(ref), substitutions=0, deletions=0, insertions=0, errors=0)
     # Each cell holds (distance, substitutions, deletions, insertions).
     previous = [(j, 0, 0, j) for j in range(len(hyp) + 1)]
     for i, target in enumerate(ref, 1):

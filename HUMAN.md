@@ -102,6 +102,31 @@ and normalizes the targets as described above. The manifest retains each
 public utterance ID in `source_id`. Keep attribution, license, source and
 changes with shared material. Derby's MIT license applies separately.
 
+## Expanded read speech
+
+With the same pinned [LibriSpeech test-clean archive](https://www.openslr.org/12/),
+you can prepare a development set of 60 clips from 30 speakers and a
+holdout of 20 clips from 10 other speakers. The original 12-speaker
+import remains available without `--split`.
+
+```sh
+./derby import-human /path/to/test-clean.tar.gz --librispeech --split dev --accept-rights --output results/read-dev
+./derby import-human /path/to/test-clean.tar.gz --librispeech --split holdout --accept-rights --output results/read-holdout
+./derby race --simulate --suite human-v1 --human-dir results/read-dev
+./derby report --human-dir results/read-dev
+```
+
+Derby's `read-v1` selection uses the first 30 speakers in archive
+transcript order for development and the final 10 for evaluation. All
+12 speakers in the original small sample are in development. For each
+speaker Derby takes the first 5–12 word and first 15–30 word utterance,
+without a first-word filter. Audio order, target normalization, attribution,
+conversion and CC BY 4.0 licensing are as above. These partitions are
+local to Derby within the public test-clean split. A held-out speaker
+here may have been encountered by a model before. Keep each speaker's
+two observations together in uncertainty estimates. These are audiobook
+readings and do not establish accent coverage or spontaneous speech quality.
+
 ## Optional Voice Arena import
 
 The [Voice Arena Dictation Dataset](https://huggingface.co/datasets/VoiceArena/Dictation_Dataset)
