@@ -1,0 +1,207 @@
+[
+  {
+    "id": "path-source",
+    "audio": "path-source.wav",
+    "sha256": "1f6929931d398e741e37c7678fa869783270eb770b0c66439d79df0c532b92f2",
+    "spoken": "Open Sources slash Derby Core slash Protocol dot Swift in the editor.",
+    "target": "Open Sources/DerbyCore/Protocol.swift in the editor.",
+    "speaker": "en-us",
+    "category": "path",
+    "critical": "Sources/DerbyCore/Protocol.swift",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "path-test",
+    "audio": "path-test.wav",
+    "sha256": "c1d1d81bb4fb2e5a2e8dfbad9ecf9be16769a0782e986b19da3e7caac7ceab67",
+    "spoken": "Compare tests slash test underscore parser dot pie with the original.",
+    "target": "Compare tests/test_parser.py with the original.",
+    "speaker": "en-rp",
+    "category": "path",
+    "critical": "tests/test_parser.py",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "flag-help",
+    "audio": "flag-help.wav",
+    "sha256": "588be8c87ef795e2d334ac555564f39f870c1b38b8411c653c31d0b6a297f91d",
+    "spoken": "Add dash dash help to the example.",
+    "target": "Add --help to the example.",
+    "speaker": "en-us",
+    "category": "flag",
+    "critical": "--help",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "flag-verbose",
+    "audio": "flag-verbose.wav",
+    "sha256": "2fdee518da76b8ef2de28b020458f38efb4bf6c5fc1c91969cfc12d29d4a9a3f",
+    "spoken": "Use dash dash verbose for the preview.",
+    "target": "Use --verbose for the preview.",
+    "speaker": "en-rp",
+    "category": "flag",
+    "critical": "--verbose",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "identifier-method",
+    "audio": "identifier-method.wav",
+    "sha256": "810b4e56664d62e6cdb0fc9329d47767107e9ba04bc6cb57e23ac40556155643",
+    "spoken": "Call get user by I D in camel case with the selected key.",
+    "target": "Call getUserById with the selected key.",
+    "speaker": "en-us",
+    "category": "identifier",
+    "critical": "getUserById",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "identifier-field",
+    "audio": "identifier-field.wav",
+    "sha256": "658c202a5b46b6e2d069d3624ec7979454e90ecb1cffaec8d6702ae979da6bcc",
+    "spoken": "Read user underscore I D from the response.",
+    "target": "Read user_id from the response.",
+    "speaker": "en-rp",
+    "category": "identifier",
+    "critical": "user_id",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "version-patch",
+    "audio": "version-patch.wav",
+    "sha256": "e911b50a4a4a261a0ae6187d7570de8d3c684bffe5a86467a70c4fe5a435b9fa",
+    "spoken": "Test version one dot fourteen dot two on the Mac.",
+    "target": "Test version 1.14.2 on the Mac.",
+    "speaker": "en-us",
+    "category": "version",
+    "critical": "1.14.2",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "version-release",
+    "audio": "version-release.wav",
+    "sha256": "66aad836846e335bbcff366ecc370e6a82dabd9d8d5f2fe1657e179720c0ad0b",
+    "spoken": "Compare release two dot zero dot five with the baseline.",
+    "target": "Compare release 2.0.5 with the baseline.",
+    "speaker": "en-rp",
+    "category": "version",
+    "critical": "2.0.5",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "package-ui",
+    "audio": "package-ui.wav",
+    "sha256": "48702c0c2da7786de3c90bbe744a4bc68cb68bd951786634f320ec297716d934",
+    "spoken": "Use Swift U I for the settings panel.",
+    "target": "Use SwiftUI for the settings panel.",
+    "speaker": "en-us",
+    "category": "package",
+    "critical": "SwiftUI",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "package-db",
+    "audio": "package-db.wav",
+    "sha256": "89ca38a5ccfe6537cef57ca65b7031c2d89e60c0db1107ff10b137a0876db615",
+    "spoken": "Document the PostgreSQL connection settings.",
+    "target": "Document the PostgreSQL connection settings.",
+    "speaker": "en-rp",
+    "category": "package",
+    "critical": "PostgreSQL",
+    "caseSensitive": true,
+    "aliases": []
+  },
+  {
+    "id": "polarity-off",
+    "audio": "polarity-off.wav",
+    "sha256": "c57bc12ec9162a71f3718ac92335581a494bb124712a2bf4889c5686d999adda",
+    "spoken": "Do not enable caching for this test.",
+    "target": "Do not enable caching for this test.",
+    "speaker": "en-us",
+    "category": "polarity",
+    "critical": "Do not enable",
+    "caseSensitive": false,
+    "aliases": [
+      "Don't enable"
+    ]
+  },
+  {
+    "id": "polarity-on",
+    "audio": "polarity-on.wav",
+    "sha256": "611bb2319708ddfaf576f6c7cb0930f5c399e1f102653f7fe187170e409b64f5",
+    "spoken": "Enable caching for this test.",
+    "target": "Enable caching for this test.",
+    "speaker": "en-rp",
+    "category": "polarity",
+    "critical": "Enable",
+    "caseSensitive": false,
+    "aliases": [
+      "Do enable"
+    ]
+  },
+  {
+    "id": "correction-size",
+    "audio": "correction-size.wav",
+    "sha256": "943a2516f7eccc62964d778b25be62d449e54ffc6c443d4aa10eacf0c1656de7",
+    "spoken": "Limit the batch to twenty four, sorry, forty two items.",
+    "target": "Limit the batch to 42 items.",
+    "speaker": "en-us",
+    "category": "correction",
+    "critical": "42",
+    "caseSensitive": false,
+    "aliases": [
+      "forty two",
+      "forty-two"
+    ]
+  },
+  {
+    "id": "correction-delay",
+    "audio": "correction-delay.wav",
+    "sha256": "0d1dcf60be5bc7c2d47b54efb3f130ddac1ad63989dae6b76afaa846d6d4f97f",
+    "spoken": "Set the delay to fifty, actually, fifteen seconds.",
+    "target": "Set the delay to 15 seconds.",
+    "speaker": "en-rp",
+    "category": "correction",
+    "critical": "15",
+    "caseSensitive": false,
+    "aliases": [
+      "fifteen"
+    ]
+  },
+  {
+    "id": "paragraph-review",
+    "audio": "paragraph-review.wav",
+    "sha256": "5b452363e7f5443bfec087ab60ef012ec6897b41f53c50facf35dcce3acb5ef3",
+    "spoken": "Review the patch period new paragraph do not change the public interface period",
+    "target": "Review the patch.\n\nDo not change the public interface.",
+    "speaker": "en-us",
+    "category": "paragraph",
+    "critical": "Do not change",
+    "caseSensitive": false,
+    "aliases": [
+      "Don't change"
+    ]
+  },
+  {
+    "id": "paragraph-summary",
+    "audio": "paragraph-summary.wav",
+    "sha256": "f46c999f5157786b0482b6b3b3e269599620fad3634d224a361aa52e8cbb8f31",
+    "spoken": "Summarize the failure period new paragraph list three possible causes period",
+    "target": "Summarize the failure.\n\nList 3 possible causes.",
+    "speaker": "en-rp",
+    "category": "paragraph",
+    "critical": "3",
+    "caseSensitive": false,
+    "aliases": [
+      "three"
+    ]
+  }
+]

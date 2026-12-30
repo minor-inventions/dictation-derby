@@ -6,7 +6,7 @@ Dictation Derby compares Mac dictation apps on the same audio in the same
 editor. Measure how long you wait, how often the text needs no changes,
 and how much time you spend fixing it.
 
-## Quick start · Derby 0.3
+## Quick start · Derby 0.4
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -35,6 +35,32 @@ Select saved apps in a specific order with
 `./derby run --apps morse,wispr-flow,superwhisper`. For a rehearsal without
 a scored run, use `./derby calibrate`. Each live run repeats the warmup.
 The existing Python scripts and direct Swift commands remain available.
+
+## Choose a speech suite
+
+| Suite | What it tests | Input |
+| --- | --- | --- |
+| `v1` (default) | Six short smoke tests, including names, numbers and corrections | Bundled synthetic clips |
+| [`developer-v1`](DEVELOPER.md) | 16 prompts covering paths, identifiers, flags, negation and other developer details | Bundled synthetic clips |
+| [`human-v1`](HUMAN.md) | Your own consented recordings, a 12-speaker LibriSpeech sample, or the optional Voice Arena split | Locally imported recordings |
+| [`detail-v1`](DETAILS.md) | Paired name and quantity contrasts | Offline only, via `details.py` |
+
+Try two developer rounds on a Mac. This headless smoke test needs no apps,
+microphone or permissions. Each example app produces 32 scripted trials.
+
+```sh
+./derby run --suite developer-v1 --simulate --repeats 2
+./derby report
+```
+
+After [guided setup](NATIVE.md#guided-setup), omit `--simulate` to compare
+the installed apps. A repeat changes which app goes first for each clip.
+The [study guide](STUDY.md) explains how to read the paired estimates,
+inspect inconsistent outputs and run a blind “would you send it?” review.
+
+Human recordings stay outside Git. Import and live playback have separate
+permission checks. See the [human speech guide](HUMAN.md) for licensing,
+local import and playback. Never use a simulation to rank products.
 
 ## Try the demo
 
@@ -177,9 +203,10 @@ your adapter. Keep those results separate from the original six-clip v1.
 ## Repository license and provenance
 
 The [MIT license](LICENSE) covers Derby's original code, documentation and
-contributions to the benchmark corpus. The two generators record how the
+contributions to the benchmark corpus. The generators record how the
 synthetic WAV files were made with [meSpeak.js](https://www.masswerk.at/mespeak/)
 2.0.2 using the en-us and en-rp voices. The synthesizer is a separate GPL
 tool used during preparation. Derby ships the recordings and manifests.
 Running the tests and scoring the clips requires no synthesizer installation.
-Third-party tools and dictation apps retain their own licenses.
+Third-party tools, imported datasets and dictation apps retain their own
+licenses. See [human speech attribution and terms](HUMAN.md).

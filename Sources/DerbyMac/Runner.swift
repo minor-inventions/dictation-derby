@@ -39,12 +39,15 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
   private enum Phase { case ready, starting, playing, waiting, finished }
   private var phase = Phase.ready
 
-  init(apps: [Adapter], clips: [Clip], warmup: Clip?, routeID: AudioDeviceID) {
+  init(
+    apps: [Adapter], clips: [Clip], warmup: Clip?, routeID: AudioDeviceID, repeats: Int?
+  ) {
     self.apps = apps
     self.clips = clips
     self.routeID = routeID
     self.warmup = warmup
-    session = Session(apps: apps.count, clips: clips.count, calibrate: warmup != nil)
+    session = Session(
+      apps: apps.count, clips: clips.count, calibrate: warmup != nil, repeats: repeats)
     super.init()
   }
 
@@ -110,8 +113,9 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       status.stringValue = "Check the virtual input, watch this app start and stop, and keep focus here."
       button.title = "Play calibration"
     case .measure(let app, let clip):
-      let remaining = apps.count * clips.count - session.trials.reduce(0) { $0 + $1.count }
-      title.stringValue = "\(apps[app].name)   /   \(clips[clip].id)   ·   \(remaining) left"
+      let round = session.repeats.map { "Round \(session.round)/\($0)  ·  " } ?? ""
+      title.stringValue =
+        "\(apps[app].name)  /  \(round)Clip \(clip + 1)  ·  \(session.remaining) left"
       status.stringValue = "Check loopback and shortcut. Keep this window focused during playback."
       button.title = "Run this clip"
     case .finished: stopSession()
@@ -131,7 +135,7 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
       guard CGPreflightPostEventAccess(), try route() == routeID else {
         return fail("Shortcut access or route changed")
       }
-      let audio = try AVAudioPlayer(data: item.clip.audio)
+      let audio = try AVAudioPlayer(data: item.clip.verifiedAudio())
       audio.delegate = self
       guard audio.prepareToPlay() else { return fail("Audio unavailable") }
       player = audio
@@ -164,9 +168,10 @@ final class Runner: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindo
     switch phase {
     case .starting where now >= deadline:
       phase = .playing
-      status.stringValue = "Playing synthetic clip…"
-      deadline = now + 15
-      if player?.play() != true { fail("Playback failed") }
+      status.stringValue = "Playing clip…"
+      guard let player else { return fail("Audio unavailable") }
+      deadline = now + max(15, player.duration + 5)
+      if !player.play() { fail("Playback failed") }
     case .playing where now >= deadline:
       fail("Playback timeout")
     case .waiting:
