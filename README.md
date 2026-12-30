@@ -23,14 +23,29 @@ Expect 6/6 unchanged and zero edits for Exact, 1/6 unchanged and 24 edits
 for Degraded. Both fixtures look up canned answers by WAV digest. These
 numbers test the harness. They say nothing about a dictation product.
 
+## Check a report
+
+Derby 0.2 validates raw reports before scoring or opening the review editor.
+Run either check locally without Tk, audio playback or shortcut access.
+
+```sh
+python3 validate.py results/demo.json
+python3 validate.py --review results/demo.json
+```
+
+The first command accepts both frozen corpora. The second checks eligibility
+for timed editing. See [report formats and exit codes](REPORTS.md) for adapter
+requirements. Keep reports private because they can contain text and commands.
+
 ## Diagnose a result
 
 Run `python3 diagnostics.py results/demo.json > results/diagnostics.json`.
-This separate [diagnostics-v1 report](DIAGNOSTICS.md) rescores the same text
+This separate [diagnostics-v2 report](DIAGNOSTICS.md) rescores the same text
 without running an adapter or changing the frozen protocol. It shows normalized
 word errors, critical detail checks and missing or failed trials. The demo
 has 0/28 and 5/28 word errors respectively. All three critical details fail
-in the degraded fixture. Keep exact matches alongside word scores because
+in the degraded fixture. Use `--scorer diagnostics-v1` only to reproduce
+older scores. Keep exact matches alongside word scores because
 punctuation and line breaks matter.
 
 ## Frozen v1 protocol
@@ -128,3 +143,13 @@ distinguishes similar names and quantities. It contains 24 frozen synthetic
 clips and scores both members of each contrast pair. Run
 `python3 details.py results/detail-input.json` on an offline report from
 your adapter. Keep those results separate from the original six-clip v1.
+
+## Repository license and provenance
+
+The [MIT license](LICENSE) covers Derby's original code, documentation and
+contributions to the benchmark corpus. The two generators record how the
+synthetic WAV files were made with [meSpeak.js](https://www.masswerk.at/mespeak/)
+2.0.2 using the en-us and en-rp voices. The synthesizer is a separate GPL
+tool used during preparation. Derby ships the recordings and manifests.
+Running the tests and scoring the clips requires no synthesizer installation.
+Third-party tools and dictation apps retain their own licenses.

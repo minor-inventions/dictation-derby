@@ -3,14 +3,19 @@ import argparse
 from collections import Counter
 import hashlib
 import json
-import math
 from pathlib import Path
 import re
 import unicodedata
 
 import bench
+import reports
 
-VERSION = 'diagnostics-v1'
+VERSION = 'diagnostics-v2'
+VERSIONS = ('diagnostics-v1', VERSION)
+# Keep digit groups together so e.g. 40.2 cannot expand to "forty two".
+# The final period in "42." is still ordinary sentence punctuation.
+LEGACY_TOKENS = re.compile(r'[+-]?[0-9]+|[^\W_]+')
+TOKENS = re.compile(r'[+-]?[.,]?[0-9]+(?:[\W_]+[0-9]+)*|[^\W_]+')
 UNITS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()
 TENS = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split()
 # Fixed left and right boundaries isolate each detail in the English v1 target.
@@ -21,9 +26,12 @@ SLOTS = {
 }
 
 
-def words(text):
+def words(text, version=VERSION):
+    if version not in VERSIONS:
+        raise ValueError('unknown diagnostics version')
+    pattern = TOKENS if version == VERSION else LEGACY_TOKENS
     tokens = []
-    for word in re.findall(r'[+-]?[0-9]+|[^\W_]+', unicodedata.normalize('NFKC', text).casefold()):
+    for word in pattern.findall(unicodedata.normalize('NFKC', text).casefold()):
         if re.fullmatch(r'0|[1-9][0-9]?', word):
             n = int(word)
             if n < 20:
@@ -73,14 +81,10 @@ def detail(key, ref, hyp, text):
     return 'match' if hyp[len(left):end] == ref[len(left):len(ref)-len(right)] else 'mismatch'
 
 
-def score_app(entry, targets, mode):
+def score_app(entry, targets, mode, version=VERSION):
     app = entry['app']
     info = {k: app[k] for k in ('name', 'version', 'processing') if k in app}
-    if not all(isinstance(v, str) and v.strip() for v in info.values()) or 'name' not in info:
-        raise ValueError('app name, version and processing must be nonempty strings')
     trials = entry['trials']
-    if not isinstance(trials, list) or [r['id'] for r in trials] != list(targets)[:len(trials)]:
-        raise ValueError('expected unique trials in manifest order')
     counts = Counter()
     details = {}
     rows = []
@@ -91,8 +95,6 @@ def score_app(entry, targets, mode):
         rows.append(row)
         if index < len(trials):
             trial = trials[index]
-            if trial['status'] not in ('ok', 'error', 'timeout'):
-                raise ValueError('unknown trial status')
             row['status'] = trial['status']
         status = row['status']
         counts[status] += 1
@@ -101,19 +103,11 @@ def score_app(entry, targets, mode):
                 details[key] = status
             continue
         text = trial['text']
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError('successful trial needs nonblank text')
         if mode != 'offline-text':
-            wait = trial['wait_ms']
-            if type(wait) not in (float, int) or not math.isfinite(wait) or wait < 0:
-                raise ValueError('invalid wait_ms')
-            row['wait_ms'] = wait
+            row['wait_ms'] = trial['wait_ms']
             if mode.startswith('native-'):
-                first = trial['first_ms']
-                if type(first) not in (float, int) or not 0 <= first <= wait:
-                    raise ValueError('invalid first_ms')
-                row['first_ms'] = first
-        ref, hyp = words(target), words(text)
+                row['first_ms'] = trial['first_ms']
+        ref, hyp = words(target, version), words(text, version)
         row['alignment'] = alignment(ref, hyp)
         total.update(row['alignment'])
         row['character_edits'] = bench.edits(target, text)
@@ -134,23 +128,16 @@ def score_app(entry, targets, mode):
     return dict(app=info, summary=summary, trials=rows)
 
 
-def diagnose(raw):
-    report = json.loads(raw)
-    if report['protocol'] != 'v1' or report['manifest'] != bench.MANIFEST:
-        raise ValueError('expected the frozen Derby v1 corpus')
-    mode = report['mode']
-    if mode not in ('native-key-event', 'native-simulation', 'live-stop-request', 'fixture-launch', 'offline-text'):
-        raise ValueError('unknown evaluation mode')
-    if not isinstance(report['platform'], str) or not report['platform'].strip():
-        raise ValueError('missing platform')
+def diagnose(raw, version=VERSION):
+    if version not in VERSIONS:
+        raise ValueError('unknown diagnostics version')
+    report = reports.loads(raw)
     targets = {r['id']: r['target'] for r in bench.corpus()}
-    entries = report['reports']
-    if not isinstance(entries, list) or not entries:
-        raise ValueError('provide at least one adapter')
-    apps = [score_app(entry, targets, mode) for entry in entries]
-    if len({a['app']['name'] for a in apps}) != len(apps):
-        raise ValueError('duplicate adapter name')
-    return dict(diagnostics=VERSION, protocol='v1', manifest=bench.MANIFEST,
+    reports.validate(report, 'v1', bench.MANIFEST, targets)
+    mode = report['mode']
+    apps = [score_app(entry, targets, mode, version) for entry in report['reports']]
+    return dict(diagnostics=version, protocol='v1', manifest=bench.MANIFEST,
+                validator_sha256=hashlib.sha256(Path(reports.__file__).read_bytes()).hexdigest(),
                 input_sha256=hashlib.sha256(raw).hexdigest(),
                 scorer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                 local_bench_sha256=hashlib.sha256(Path(bench.__file__).read_bytes()).hexdigest(),
@@ -162,9 +149,10 @@ def diagnose(raw):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('report', type=Path)
+    parser.add_argument('--scorer', choices=VERSIONS, default=VERSION)
     args = parser.parse_args()
     try:
-        result = diagnose(args.report.read_bytes())
+        result = diagnose(args.report.read_bytes(), args.scorer)
     except (KeyError, TypeError, ValueError, OSError, OverflowError) as exc:
         parser.error(f'invalid report or corpus ({exc})')
     print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))

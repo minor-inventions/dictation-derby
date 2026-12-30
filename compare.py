@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 
 import details
-from diagnostics import words
+import diagnostics as diag
 
 
-def analyze(raw):
-    scored = details.diagnose(raw)
+def analyze(raw, version):
+    scored = details.diagnose(raw, version)
     if len(scored['reports']) != 1:
         raise ValueError('expected one adapter per file')
     summary = scored['reports'][0]['summary']
@@ -19,7 +19,7 @@ def analyze(raw):
     normalized = {}
     for row, trial in zip(details.corpus(), trials):
         if states[row['id']] in ('match', 'mismatch'):
-            normalized[row['id']] = words(trial['text'])
+            normalized[row['id']] = diag.words(trial['text'], version)
             pairs[row['voice'], row['pair']].append((row['id'], normalized[row['id']]))
     collapsed = []
     for pair in pairs.values():
@@ -32,12 +32,12 @@ def analyze(raw):
                 by_kind=summary['by_kind'], collapsed=collapsed, details=states), normalized
 
 
-def compare(before, after):
-    base, original = analyze(before)
-    candidate, proposed = analyze(after)
+def compare(before, after, version=diag.VERSION):
+    base, original = analyze(before, version)
+    candidate, proposed = analyze(after, version)
     old, new = base['details'], candidate['details']
     changed = [key for key in old if old[key] != new[key]]
-    return dict(protocol='detail-v1', manifest=details.MANIFEST,
+    return dict(diagnostics=version, protocol='detail-v1', manifest=details.MANIFEST,
                 complete=base['complete'] and candidate['complete'],
                 baseline=base, candidate=candidate,
                 changed_mismatches=[k for k in old if old[k] == new[k] == 'mismatch'
@@ -51,9 +51,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', type=Path)
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--scorer', choices=diag.VERSIONS, default=diag.VERSION)
     args = parser.parse_args()
     try:
-        output = compare(args.baseline.read_bytes(), args.candidate.read_bytes())
+        output = compare(args.baseline.read_bytes(), args.candidate.read_bytes(), args.scorer)
     except (KeyError, TypeError, ValueError, OSError, OverflowError, AttributeError):
         parser.error('expected two readable raw detail-v1 offline reports, one adapter each')
     print(json.dumps(output, indent=2, sort_keys=True))

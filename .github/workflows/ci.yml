@@ -1,0 +1,65 @@
+name: Derby checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.9', '3.14']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -m unittest -v
+      - name: Verify the documented demo
+        run: |
+          mkdir -p results
+          python3 bench.py > results/demo.json
+          python3 validate.py --review results/demo.json
+          python3 diagnostics.py results/demo.json > results/scores.json
+          python3 - <<'PY'
+          import json
+          with open('results/scores.json') as f:
+              scores = json.load(f)
+          assert scores['diagnostics'] == 'diagnostics-v2'
+          summaries = [entry['summary'] for entry in scores['reports']]
+          assert [(s['exact'], s['character_edits_on_success'],
+                   s['alignment_on_success']['errors']) for s in summaries] == [(6, 0, 0), (1, 24, 5)]
+          PY
+
+  native:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: swift test
+      - run: swift build -c release
+      - name: Check the headless native report with the Python scorer
+        run: |
+          mkdir -p results
+          .build/release/derby-mac --simulate native.example.json > results/sim.json
+          python3 validate.py results/sim.json
+          python3 diagnostics.py results/sim.json > results/sim-scores.json
+          python3 - <<'PY'
+          import json
+          with open('results/sim-scores.json') as f:
+              scores = json.load(f)
+          assert scores['mode'] == 'native-simulation'
+          assert scores['complete'] and len(scores['reports']) == 2
+          for entry in scores['reports']:
+              assert len(entry['trials']) == 6
+              assert all((t['first_ms'], t['wait_ms']) == (125, 250) for t in entry['trials'])
+          PY

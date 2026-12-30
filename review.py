@@ -1,30 +1,23 @@
 """Blind, randomized editing pass over a complete v1 report."""
+import argparse
 import json
 import random
-import sys
+from pathlib import Path
 import time
 
+import reports
 from bench import MANIFEST, corpus, edits, summary
 
 
 def review(report, edit, seed):
     targets = {r['id']: r['target'] for r in corpus()}
-    if report['manifest'] != MANIFEST or report['protocol'] != 'v1':
-        raise ValueError('wrong corpus')
-    if report.get('mode') == 'native-simulation':
-        raise ValueError('simulation is for runner checks only')
-    tasks = []
-    for app in report['reports']:
-        rows = app['trials']
-        if ([r['id'] for r in rows] != list(targets) or
-                any(r['status'] != 'ok' for r in rows)):
-            raise ValueError('review requires complete successful runs')
-        if report.get('mode') == 'native-key-event':
-            for row in rows:
-                row['edits'] = edits(targets[row['id']], row['text'])
-        tasks.extend(rows)
+    reports.validate(report, 'v1', MANIFEST, targets, review=True)
+    tasks = [row for app in report['reports'] for row in app['trials']]
+    if edit is None:
+        edit = interactive()
     random.Random(seed).shuffle(tasks)
     for row in tasks:
+        row['edits'] = edits(targets[row['id']], row['text'])
         row['edit_ms'] = edit(targets[row['id']], row['text'])
     for app in report['reports']:
         rows = app['trials']
@@ -63,6 +56,12 @@ def interactive():
 
 
 if __name__ == '__main__':
-    with open(sys.argv[1]) as f:
-        report = json.load(f)
-    print(json.dumps(review(report, interactive(), random.SystemRandom().getrandbits(32)), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('report', type=Path)
+    args = parser.parse_args()
+    try:
+        report = reports.loads(args.report.read_bytes())
+        result = review(report, None, random.SystemRandom().getrandbits(32))
+    except (ValueError, OSError) as exc:
+        parser.error(f'invalid report or corpus ({exc})')
+    print(json.dumps(result, indent=2, allow_nan=False))

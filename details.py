@@ -7,8 +7,8 @@ from pathlib import Path
 import re
 import unicodedata
 
-import bench
 import diagnostics as diag
+import reports
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = '3046c0dd19fefeef84e59d522867db8ac3a2d693fe469d1c2b66767d9a2c7433'
@@ -30,9 +30,9 @@ def corpus(root=ROOT):
     return rows
 
 
-def detail(row, text):
-    left, right = diag.words(row['left']), diag.words(row['right'])
-    tokens = diag.words(text)
+def detail(row, text, version=diag.VERSION):
+    left, right = diag.words(row['left'], version), diag.words(row['right'], version)
+    tokens = diag.words(text, version)
     if tokens[:len(left)] != left or tokens[-len(right):] != right:
         return 'review'
     if row['kind'] == 'quantity':
@@ -42,12 +42,12 @@ def detail(row, text):
         cleaned = re.sub(r'(?<=[a-z])-(?=[a-z])', ' ', folded)
         if re.search(r'[^a-z0-9\s.,!?]', cleaned):
             return 'review'
-    return 'match' if tokens == diag.words(row['target']) else 'mismatch'
+    return 'match' if tokens == diag.words(row['target'], version) else 'mismatch'
 
 
-def score(entry, rows):
+def score(entry, rows, version):
     targets = {row['id']: row['target'] for row in rows}
-    result = diag.score_app(entry, targets, 'offline-text')
+    result = diag.score_app(entry, targets, 'offline-text', version)
     summary = result['summary']
     kinds = defaultdict(Counter)
     voices = defaultdict(Counter)
@@ -55,7 +55,7 @@ def score(entry, rows):
     for i, (row, trial) in enumerate(zip(rows, result['trials'])):
         status = trial['status']
         if status == 'ok':
-            status = detail(row, entry['trials'][i]['text'])
+            status = detail(row, entry['trials'][i]['text'], version)
         summary['details'][row['id']] = status
         kinds[row['kind']][status] += 1
         voices[row['voice']][status] += 1
@@ -65,31 +65,29 @@ def score(entry, rows):
     return result
 
 
-def diagnose(raw):
-    data = json.loads(raw)
-    if data['protocol'] != 'detail-v1' or data['manifest'] != MANIFEST or data['mode'] != 'offline-text':
-        raise ValueError('expected detail-v1 offline-text report')
-    if not isinstance(data['platform'], str) or not data['platform'].strip():
-        raise ValueError('missing platform')
+def diagnose(raw, version=diag.VERSION):
+    if version not in diag.VERSIONS:
+        raise ValueError('unknown diagnostics version')
+    data = reports.loads(raw)
     rows = corpus()
-    reports = [score(entry, rows) for entry in data['reports']]
-    if not reports or len(set(r['app']['name'] for r in reports)) != len(reports):
-        raise ValueError('provide one or more distinctly named apps')
-    return dict(protocol='detail-v1', manifest=MANIFEST, mode='offline-text',
+    reports.validate(data, 'detail-v1', MANIFEST, [row['id'] for row in rows])
+    scored = [score(entry, rows, version) for entry in data['reports']]
+    return dict(diagnostics=version, protocol='detail-v1', manifest=MANIFEST, mode='offline-text',
                 platform=data['platform'], input_sha256=digest(raw),
                 unicode_version=unicodedata.unidata_version,
                 source_sha256={name: digest((ROOT / name).read_bytes()) for name in
-                               ('bench.py', 'diagnostics.py', 'details.py')},
-                complete=all(r['summary']['successes'] == len(rows) for r in reports),
-                reports=reports)
+                               ('bench.py', 'diagnostics.py', 'details.py', 'reports.py')},
+                complete=all(r['summary']['successes'] == len(rows) for r in scored),
+                reports=scored)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('report', type=Path)
+    parser.add_argument('--scorer', choices=diag.VERSIONS, default=diag.VERSION)
     args = parser.parse_args()
     try:
-        output = diagnose(args.report.read_bytes())
+        output = diagnose(args.report.read_bytes(), args.scorer)
     except (KeyError, TypeError, ValueError, OSError) as exc:
         parser.error(f'invalid report or corpus ({exc})')
     print(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))

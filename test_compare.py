@@ -62,3 +62,24 @@ class PairedComparison(unittest.TestCase):
                     self.raw(protocol='v1'), self.raw(manifest='other')):
             with self.assertRaises(ValueError):
                 compare.compare(self.before, raw)
+
+    def test_decimals_cost_both_pairs_and_use_one_scorer(self):
+        for trial in self.trials:
+            trial['text'] = trial['text'].replace('Print 2', 'Print 20.')
+        raw = self.raw()
+        scored = details.diagnose(raw)
+        self.assertEqual(scored['diagnostics'], 'diagnostics-v2')
+        summary = scored['reports'][0]['summary']
+        self.assertEqual(summary['exact'], 20)
+        self.assertGreater(summary['wer_on_success'], 0)
+        result = compare.compare(self.before, raw)
+        self.assertEqual(result['diagnostics'], 'diagnostics-v2')
+        self.assertEqual(result['candidate']['pairs_matched'], 10)
+        self.assertEqual(len(result['lost']), 4)
+        historical = compare.compare(self.before, raw, 'diagnostics-v1')
+        self.assertEqual(historical['candidate']['pairs_matched'], 12)
+        self.assertEqual(historical['lost'], [])
+        self.trials[10]['text'] = 'Print 20.5 copies.'
+        diff = compare.compare(raw, self.raw())
+        self.assertEqual(diff['changed_mismatches'], ['en-us-copies-0'])
+        self.assertEqual(diff['candidate']['collapsed'], [['en-us-copies-0', 'en-us-copies-1']])
