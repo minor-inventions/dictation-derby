@@ -117,6 +117,10 @@ def wizard(selection, found):
     return apps
 
 
+def app_id(app):
+    return app.get('id', re.sub('[^a-z0-9]+', '-', app['name'].lower()).strip('-'))
+
+
 def select(apps, selection=None):
     if not isinstance(apps, list) or not apps:
         raise ValueError('Expected a nonempty app list. Run ./derby setup.')
@@ -124,7 +128,7 @@ def select(apps, selection=None):
     for app in apps:
         if not isinstance(app, dict) or not isinstance(app.get('name'), str):
             raise ValueError('Invalid app entry. Run ./derby setup.')
-        key = app.get('id', re.sub('[^a-z0-9]+', '-', app['name'].lower()).strip('-'))
+        key = app_id(app)
         if not isinstance(key, str) or not key or key in index:
             raise ValueError('App IDs must be distinct. Run ./derby setup.')
         index[key] = app

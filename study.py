@@ -12,7 +12,7 @@ DRAWS = 2000
 SEED = 4104
 
 
-def _app(entry, corpus, mode, repeats, judged, timed):
+def score_app(entry, corpus, mode, repeats, judged, timed):
     targets = corpus.targets
     size = len(targets)
     rounds, trials = [], []
@@ -33,7 +33,8 @@ def _app(entry, corpus, mode, repeats, judged, timed):
         for position, (clip, trial) in enumerate(zip(corpus.rows, scored['trials'])):
             trials.append(trial)
             trial['repeat'] = index + 1
-            category = categories[clip.get('category', 'v1')]
+            trial['category'] = clip.get('category', 'v1')
+            category = categories[trial['category']]
             category['planned'] += 1
             if trial['status'] != 'ok':
                 continue
@@ -80,7 +81,7 @@ def _app(entry, corpus, mode, repeats, judged, timed):
     return dict(app=scored['app'], summary=summary, trials=trials)
 
 
-def _paired(base, other, corpus, repeats, judged):
+def paired(base, other, corpus, repeats, judged):
     # Resample whole speakers (or synthetic cases), keeping both apps and
     # every repeat together. Unequal cluster sizes retain clip weighting.
     metrics = {'exact_pp': lambda t: 100 * t['exact']}
@@ -124,7 +125,7 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     mode = data['mode']
     judged = 'judgment_seed' in data
     timed = suite.extended(data) and 'review_seed' in data
-    apps = [_app(app, corpus, mode, repeats, judged, timed) for app in data['reports']]
+    apps = [score_app(app, corpus, mode, repeats, judged, timed) for app in data['reports']]
     complete = all(a['summary']['successes'] == a['summary']['planned'] for a in apps)
     files = ['bench.py', 'reports.py', 'suite.py', 'diagnostics.py', 'study.py']
     if corpus.protocol == 'developer-v1':
@@ -140,5 +141,5 @@ def diagnose(raw, human_dir=None, version=diag.VERSION):
     if complete and mode != 'native-simulation' and len(apps) > 1:
         result['bootstrap'] = dict(unit='speaker' if corpus.protocol == 'human-v1' else 'clip',
                                    seed=SEED, draws=DRAWS)
-        result['paired'] = [_paired(apps[0], a, corpus, repeats, judged) for a in apps[1:]]
+        result['paired'] = [paired(apps[0], a, corpus, repeats, judged) for a in apps[1:]]
     return result

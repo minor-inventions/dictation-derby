@@ -47,6 +47,14 @@ def validate(report, protocol, manifest, ids, *, review=False, repeats=None):
     if repeats is None and 'repeats' in report:
         raise ValueError('Use ./derby report for repeated runs.')
     mode = report.get('mode')
+    if 'race' in report:
+        if (report['race'] is not True or repeats is None
+                or mode not in ('native-key-event', 'native-simulation')):
+            raise ValueError('Expected a native race with numbered rounds.')
+        if mode == 'native-key-event' and report.get('warmup') != 'detail-v1/en-us-invite-0':
+            raise ValueError('Live races require the guided warmup.')
+        if mode == 'native-simulation' and 'warmup' in report:
+            raise ValueError('Simulation cannot claim live calibration.')
     if review and mode not in REVIEW_MODES:
         raise ValueError('review requires mode fixture-launch, live-stop-request or native-key-event')
     if mode not in MODES or (protocol == 'detail-v1' and mode != 'offline-text'):

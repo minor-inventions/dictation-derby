@@ -16,6 +16,11 @@ check the virtual input in each one. Substitute your saved app IDs below.
 ./derby report results/pair.json --json > results/pair-scores.json
 ```
 
+Substitute `./derby race morse wispr-flow --suite developer-v1 --repeats 2 -o results/pair.json`
+to advance automatically between hold trials under supervision. See
+[native controls](NATIVE.md) before starting. Use the same pacing and
+calibration for both builds in a [cross-run comparison](COMPARE.md).
+
 This schedules 64 scored observations and one prior calibration for each
 app. The example needs live apps. For a headless check, use
 `./derby run --simulate --suite developer-v1 --repeats 2`. Simulations omit

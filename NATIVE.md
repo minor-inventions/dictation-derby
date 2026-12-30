@@ -73,7 +73,7 @@ both Morse builds. Only use a toggle if a second tap actually stops the app.
   Compare guided runs with other runs using the same warmup conditions.
 - `./derby run --simulate` defaults to the example configuration. Supply a
   config or saved IDs to simulate your own apps. No live settings are needed.
-- `demo` and `run` save private, timestamped files under `results/`.
+- `demo`, `run` and `race` save private, timestamped files under `results/`.
   Give `-o PATH` to choose a new file. Existing files are never overwritten.
   `./derby report` finds the most recently modified `results/derby-*.json`.
   For a custom path use `./derby report PATH`. Add `--json` for diagnostics
@@ -83,6 +83,59 @@ both Morse builds. Only use a toggle if a second tap actually stops the app.
   Confirm recording stopped before retrying. No calibration failure enters
   the scores. An interruption during scoring saves a partial report and
   returns 1. Discard the comparison and rerun once the cause is resolved.
+
+## Supervised race
+
+Use `race` for consecutive trials in one focused editor. Keep using
+`run` for manual control of each trial. Test the schedule without
+posting any keys, playing audio or opening an editor first.
+
+```sh
+./derby race --simulate --suite developer-v1 --repeats 2
+```
+
+For a live race, follow [guided setup](#guided-setup) above. Use your
+saved IDs in the desired order. For example, after verifying both bindings
+and completing the routing checks, start the six synthetic clips or
+request a longer developer comparison.
+
+```sh
+./derby race morse-dev wispr-flow
+./derby race morse-dev wispr-flow --suite developer-v1 --repeats 2
+```
+
+1. Click **Play calibration** and verify the correct app started, inserted
+   the warmup and stopped. Confirm each app separately. End the race if
+   any recording state is uncertain.
+2. Click **Start race**. Keep the window focused and watch every trial.
+   The heading identifies the app, round, clip and number of trials left.
+   After the usual 500 ms stability check, Derby monitors the editor for
+   an additional 1.5 seconds before accepting a result. Both checks are
+   excluded from measured latency.
+3. Hold shortcuts advance automatically. Choose **Pause after clip** to
+   wait at the next boundary, then **Resume race** when the app is idle.
+   Toggle shortcuts always pause. Click **Stopped — continue** only after
+   verifying that recording actually stopped. A second tap may start a
+   recording if the first failed. Text stays under observation during
+   pauses and on the final trial.
+4. Press **Esc** in Derby or click **End race** to abort. Check each app
+   stopped recording and restore audio settings. Focus loss during a trial
+   or pause, an observed route or permission change, a failed trial, text
+   before playback or a late edit during the extra check ends the race.
+   A pending trial is discarded as an error. After calibration, keep a
+   partial report for diagnosis only. Start a fresh race after fixing the
+   problem.
+
+Derby cannot verify the receiving app, detect a private microphone change
+or guarantee delivery of a stop shortcut. A paste after the next playback
+starts can still be attributed to the wrong app. Supervision is essential
+even for hold shortcuts. Use the [human audio safeguards](HUMAN.md) for
+any imported recordings.
+
+Race reports include `race: true`, `runner: "derby-mac-4"` and a round
+number on every trial, including single-round v1. Simulation substitutes
+scripted text and confirmation for operator interaction. Keep simulations,
+manual runs and races separate when interpreting results.
 
 ## Repeated comparisons
 

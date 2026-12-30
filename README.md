@@ -6,35 +6,67 @@ Dictation Derby compares Mac dictation apps on the same audio in the same
 editor. Measure how long you wait, how often the text needs no changes,
 and how much time you spend fixing it.
 
-## Quick start · Derby 0.4
+## Quick start · Derby 0.5
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
 
 ```sh
 ./derby demo
-./derby report
+./derby report --html results/demo.html
 ```
 
-On macOS 14+ with Swift 5.9+, try `./derby run --simulate` to build and
-check the native runner without posting shortcuts or playing audio.
+Open the new HTML file locally. The demo uses scripted answers to check
+Derby. HTML and raw reports never replace existing files. Pick fresh names
+each time.
 
-For a [supervised Mac comparison](NATIVE.md#guided-setup), use an isolated
-desktop and a virtual loopback. The wizard only saves Derby settings. You
-control each app's input and shortcuts. Apps may send audio to a provider.
+## Race dictation apps
+
+On macOS 14+ with Swift 5.9+, rehearse two rounds of developer dictation.
+This simulation uses two example apps without audio playback, desktop
+interaction or shortcut access.
 
 ```sh
-./derby setup
-./derby doctor
-# After resolving any checks, calibrate each app and run the six clips.
-./derby run
-./derby report --json
+./derby race --simulate --suite developer-v1 --repeats 2 -o results/rehearsal.json
+./derby report results/rehearsal.json --html results/rehearsal.html
 ```
 
-Select saved apps in a specific order with
-`./derby run --apps morse,wispr-flow,superwhisper`. For a rehearsal without
-a scored run, use `./derby calibrate`. Each live run repeats the warmup.
-The existing Python scripts and direct Swift commands remain available.
+For a [live race](NATIVE.md), choose installed apps, verify each shortcut
+and route just the test audio through a virtual loopback. Use an isolated
+desktop and supervise the whole race. Apps may send audio to a provider or
+change the clipboard. Never use real personal material for setup.
+
+```sh
+./derby setup --apps morse-dev,wispr-flow
+./derby doctor
+# Resolve the checks before starting. Replace the IDs with your saved choices.
+./derby race morse-dev wispr-flow --repeats 2 -o results/pair.json
+./derby report results/pair.json --html results/pair.html
+```
+
+Confirm calibration in each app, then click **Start race**. Hold shortcuts
+advance automatically after a quiet period. For toggle shortcuts, confirm
+the app stopped after every trial. Press **Escape** to end the race. Check
+that recording stopped and restore audio routing when finished. For one
+click per trial, use `./derby run`. For calibration alone, use
+`./derby calibrate`.
+
+The first app is the baseline. Read the [HTML report](HTML.md) or run
+`./derby report results/pair.json --json` for exact wins and losses,
+critical details, failed trials and individual clip results. Compare two
+builds with [`./derby compare`](COMPARE.md). For example, run these
+commands around an update, confirming settings again if the app changed.
+
+```sh
+./derby race morse-dev --suite developer-v1 -o results/before.json
+# Update the app and rerun setup if necessary. Keep the test conditions fixed.
+./derby race morse-dev --suite developer-v1 -o results/after.json
+./derby compare results/before.json results/after.json --html results/changes.html
+```
+
+Race files capture the runner build and hardware. Add [settings labels](REPORTS.md#race-provenance)
+to track model, vocabulary, cleanup and network conditions privately.
+Keep the raw files local. Simulations and demos provide no product measurements.
 
 ## Choose a speech suite
 
@@ -89,7 +121,7 @@ python3 validate.py results/demo.json
 python3 validate.py --review results/demo.json
 ```
 
-The first command accepts both frozen corpora. The second checks eligibility
+The first command checks any supported raw corpus. The second checks eligibility
 for timed editing. See [report formats and exit codes](REPORTS.md) for adapter
 requirements. Keep reports private because they can contain text and commands.
 

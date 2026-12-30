@@ -1,4 +1,4 @@
-# Raw report format · Derby 0.4
+# Raw report format · Derby 0.5
 
 Use the JSON emitted by the runner or an offline adapter as input. Save
 the original bytes for reproducibility. A diagnostics summary or comparison
@@ -21,7 +21,7 @@ is allowed. The fields below are consumed by the scorers.
 
 | Field | Requirement |
 | --- | --- |
-| `protocol` | `v1` for the six clips or `detail-v1` for the 24 contrast clips |
+| `protocol` | `v1` for the six clips, `detail-v1` for the 24 contrast clips, `developer-v1` or `human-v1` |
 | `manifest` | SHA-256 of the corresponding frozen manifest, in lowercase hex |
 | `platform` | Nonblank string identifying the host used for the run |
 | `mode` | One mode from the table below for the entire report |
@@ -73,3 +73,42 @@ retains the raw input fields, including any commands or private metadata.
 
 See the [offline v1 example](DIAGNOSTICS.md#offline-text-import) and
 [detail-v1 example](DETAILS.md#run-your-pipeline) for adapter output.
+
+## Race provenance
+
+`./derby race` uses the repeated report format even with the default one
+round. Native runner `derby-mac-4` adds `race: true`. A live race requires
+the guided warmup `detail-v1/en-us-invite-0`. A simulation skips calibration
+and never claims a live warmup. Failure during calibration writes no report.
+An interruption after calibration can leave an incomplete report.
+
+The CLI adds a private `provenance` object with schema `derby-run-v1` to
+every race and to manual `run` commands with `--settings`. It records the
+Derby version, UTC start, architecture and runner binary SHA-256. When
+available it also records the Mac model identifier, Git revision and whether
+the checkout had local changes. The raw report already contains the OS,
+ordered apps, versions, processing labels, gestures, bindings, suite digest,
+mode and round count. A build hash identifies the runner bytes. It cannot
+authenticate observations or prove what settings a product used.
+
+Derby does not inspect app settings. To supply private labels, save a JSON
+file such as `results/conditions.json` and add
+`--settings results/conditions.json` to the command. Use saved app IDs for
+the selected apps. All fields are optional. Supply at least one label.
+Use printable strings of at most 160 characters. Do not include credentials,
+dictionary contents, actual dictation or personal information.
+
+```json
+{
+  "network": "wired",
+  "apps": {
+    "morse-dev": {"build": "candidate-2", "model": "local-default", "cleanup": "on", "vocabulary": "off"},
+    "wispr-flow": {"model": "default", "vocabulary": "off"}
+  }
+}
+```
+
+The CLI associates the labels with the app names in the report. Private
+labels stay out of diagnostics, comparisons and HTML. A comparison warns
+when recorded conditions differ. Missing settings cannot be inferred.
+See [comparison semantics](COMPARE.md) and [HTML sharing](HTML.md).
