@@ -1,8 +1,12 @@
-# Compare apps and builds · Derby 0.9
+# Compare apps and builds · Derby 0.10
 
 Use two raw Derby reports to find changes between builds. Use one report
 to compare apps tested in the same session. Both paths rescore the original
 observations locally. They never run adapter commands.
+
+To enforce limits in CI, use [release checks](CHECKS.md). The existing
+`compare` exit status continues to indicate whether the comparison ran
+successfully, even when it reports regressions.
 
 ## Compare cleanup prompts and pipelines
 

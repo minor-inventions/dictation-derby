@@ -116,7 +116,8 @@ def _plan(entries, prompts, models):
 
 
 def _authorize(args, count, chars, full, cloud_stt):
-    print(f'Cleanup · {args.provider} · {"up to " if full else ""}{count} calls · '
+    calls = '1 call' if count == 1 else f'{count} calls'
+    print(f'Cleanup · {args.provider} · {"up to " if full else ""}{calls} · '
           f'{chars} {"prompt characters plus pending drafts" if full else "total input characters"}')
     if args.max_chars is not None and (args.max_chars <= 0 or args.max_chars < chars):
         raise ValueError('Plan exceeds --max-chars. No trials started.')

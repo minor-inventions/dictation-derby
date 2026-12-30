@@ -85,6 +85,42 @@ jobs:
           assert scores['head_to_head'][-1]['baseline']['name'] == 'candidate'
           assert 'Pipeline leaderboard' in page and 'test transcript' not in page
           PY
+      - name: Prepare offline regression fixtures
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from test_comparison import example, raw
+          data = example('developer-v1', 1, 'native-key-event')
+          Path('results/stable.json').write_bytes(raw(data))
+          data['reports'][0]['trials'][0]['wait_ms'] += 10
+          Path('results/next.json').write_bytes(raw(data))
+          t = data['reports'][0]['trials'][0]
+          t['text'] = t['text'].replace('Protocol.swift', 'Other.swift')
+          Path('results/loss.json').write_bytes(raw(data))
+          PY
+      - name: Check the reusable release action
+        uses: ./
+        with:
+          baseline: results/stable.json
+          candidate: results/next.json
+      - name: Verify a critical regression blocks release and records history
+        run: |
+          ./derby baseline save stable results/stable.json
+          ./derby check results/next.json --against stable
+          status=0
+          ./derby check results/loss.json --against stable --html results/gate.html --json > results/gate.json || status=$?
+          test "$status" = 1
+          ./derby history stable --html results/history.html --json > results/history.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path('results/gate.json').read_bytes())
+          assert result['decision'] == 'fail' and 'regression' in result['cases'][0]['flags']
+          history = json.loads(Path('results/history.json').read_bytes())
+          assert [r['decision'] for r in history] == ['pass', 'fail']
+          for output in ('gate.html', 'gate.json', 'history.html', 'history.json'):
+              assert 'Other.swift' not in Path('results', output).read_text()
+          PY
       - name: Verify the documented demo
         run: |
           mkdir -p results

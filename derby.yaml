@@ -1,0 +1,7 @@
+# Example release policy. Use matching clocks for latency checks.
+thresholds:
+  max_wer_increase_pp: 0.5
+  max_latency_increase_percent: 10
+  max_new_critical_errors: 0
+  min_completion_percent: 100
+  min_groups: 5

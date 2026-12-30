@@ -7,7 +7,7 @@ identical recordings, plus Mac dictation apps in the same editor. Measure
 how long you wait, how often the text needs no changes and how much time
 you spend fixing it.
 
-## Quick start · Derby 0.9
+## Quick start · Derby 0.10
 
 From the checkout, run `./derby --help` for the full command list. Python
 3.9+ is enough for the portable demo, validation and scoring.
@@ -20,6 +20,24 @@ From the checkout, run `./derby --help` for the full command list. Python
 Open the new HTML file locally. The demo uses scripted answers to check
 Derby. HTML and raw reports never replace existing files. Pick fresh names
 each time.
+
+## Check a release for regressions
+
+Save a known-good run and compare a candidate against the same recordings.
+Use complete observed reports from a desktop, model or pipeline race.
+The scripted demo is ineligible as a release baseline.
+
+```sh
+./derby baseline save stable results/before.json
+./derby check results/after.json --against stable --html results/check.html
+./derby history stable --html results/history.html
+```
+
+[Release checks](CHECKS.md) flag lost critical details even when average
+accuracy improves. Choose limits in [derby.yaml](derby.yaml), inspect
+the affected clips and retry flagged recognition or cleanup trials.
+The [GitHub Action](CHECKS.md#github-actions) blocks a release on failed
+or inconclusive checks and needs no provider credentials.
 
 ## Measure what cleanup changes
 
